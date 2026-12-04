@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen, Feather, Plus, X } from 'lucide-react';
 import { DEFAULT_BOOKS } from './data/defaultBooks';
 import { BookItem, BookProgress, PaperTheme } from './types/book';
@@ -44,7 +44,6 @@ export default function App() {
 
   // Automatically initialized from local time of day!
   const [roomMood, setRoomMood] = useState<RoomMood>(() => getLocalTimeMood());
-  const [parallax, setParallax] = useState({ x: 0, y: 0 });
   const [showJournal, setShowJournal] = useState(false);
 
   const [activeBook, setActiveBook] = useState<{
@@ -88,10 +87,14 @@ export default function App() {
     setRoomMood((cur) => order[(order.indexOf(cur) + 1) % order.length]);
   };
 
-  const handleStartReading = (book: BookItem, startPage?: number) => {
+  const handleStartReading = useCallback((book: BookItem, startPage?: number) => {
     setShowJournal(false);
     setActiveBook({ book, startPage });
-  };
+  }, []);
+
+  const handleAddBookClick = useCallback(() => {
+    fileInputRef.current?.click();
+  }, []);
 
   const handleUploadPdf = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -133,7 +136,7 @@ export default function App() {
     }
   };
 
-  const handleDeleteCustomBook = async (bookId: string) => {
+  const handleDeleteCustomBook = useCallback(async (bookId: string) => {
     await deleteCustomPdfBlob(bookId);
     setCustomBooks((prev) => prev.filter((b) => b.id !== bookId));
     setProgressMap((prev) => {
@@ -141,7 +144,7 @@ export default function App() {
       delete copy[bookId];
       return copy;
     });
-  };
+  }, []);
 
   const finishedBooks = useMemo(
     () => allBooks.filter((b) => progressMap[b.id]?.isFinished),
@@ -151,17 +154,9 @@ export default function App() {
   const isEvening = roomMood === 'evening';
 
   return (
-    <div
-      className="relative h-dvh overflow-hidden flex flex-col"
-      onMouseMove={(e) => {
-        if (window.innerWidth < 768) return;
-        const x = (e.clientX / window.innerWidth - 0.5) * 2;
-        const y = (e.clientY / window.innerHeight - 0.5) * 2;
-        setParallax({ x, y });
-      }}
-    >
-      {/* Unified Library Room Background */}
-      <AmbientRoomEffects mood={roomMood} parallax={parallax} />
+    <div className="relative h-dvh overflow-hidden flex flex-col">
+      {/* Unified Library Room Background (paused when fullscreen reader is open) */}
+      {!activeBook && <AmbientRoomEffects mood={roomMood} />}
 
       {/* Foreground Seasonal / Night Living Particles (Sakura / Maple Leaves / Fireflies) */}
       {!activeBook && <AmbientForegroundParticles mood={roomMood} />}
@@ -218,14 +213,19 @@ export default function App() {
       )}
 
       {/* Full-Screen Built-In 3-Cabinet Library Wall */}
-      <main className="relative z-10 flex flex-1 min-h-0 w-full flex-col pt-1 sm:pt-2 pb-0">
+      <main
+        className={`relative z-10 flex flex-1 min-h-0 w-full flex-col pt-1 sm:pt-2 pb-0 ${
+          activeBook ? 'pointer-events-none' : ''
+        }`}
+        style={{ visibility: activeBook ? 'hidden' : 'visible' }}
+      >
         <Bookshelf
           books={allBooks}
           progressMap={progressMap}
           roomMood={roomMood}
           onOpenBook={handleStartReading}
           onDeleteCustomBook={handleDeleteCustomBook}
-          onAddBookClick={() => fileInputRef.current?.click()}
+          onAddBookClick={handleAddBookClick}
         />
       </main>
 

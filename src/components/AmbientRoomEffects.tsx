@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 export type RoomMood = 'morning' | 'golden' | 'evening';
 
@@ -97,17 +97,49 @@ const NIGHT_FIREFLIES = [
 
 interface AmbientRoomEffectsProps {
   mood: RoomMood;
-  parallax: { x: number; y: number };
 }
 
 /** Background sky, sun/moon, clouds, stars, shooting stars, and blinking fairy string lights */
-export const AmbientRoomEffects: React.FC<AmbientRoomEffectsProps> = ({
+export const AmbientRoomEffects: React.FC<AmbientRoomEffectsProps> = React.memo(({
   mood,
-  parallax,
 }) => {
   const isMorning = mood === 'morning';
   const isGolden = mood === 'golden';
   const isEvening = mood === 'evening';
+
+  const celestialRef = useRef<HTMLDivElement | null>(null);
+  const sunbeamRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    let rafId = 0;
+    let latestX = 0;
+    let latestY = 0;
+
+    const applyParallax = () => {
+      rafId = 0;
+      if (celestialRef.current) {
+        celestialRef.current.style.transform = `translate3d(${latestX * -10}px, ${latestY * -6}px, 0)`;
+      }
+      if (sunbeamRef.current) {
+        sunbeamRef.current.style.transform = `translate3d(${latestX * 16}px, ${latestY * 10}px, 0)`;
+      }
+    };
+
+    const onMouseMove = (e: MouseEvent) => {
+      if (window.innerWidth < 768) return;
+      latestX = (e.clientX / window.innerWidth - 0.5) * 2;
+      latestY = (e.clientY / window.innerHeight - 0.5) * 2;
+      if (!rafId) {
+        rafId = window.requestAnimationFrame(applyParallax);
+      }
+    };
+
+    window.addEventListener('mousemove', onMouseMove, { passive: true });
+    return () => {
+      window.removeEventListener('mousemove', onMouseMove);
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, []);
 
   return (
     <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
@@ -125,10 +157,8 @@ export const AmbientRoomEffects: React.FC<AmbientRoomEffectsProps> = ({
 
       {/* 2. Celestial Bodies */}
       <div
-        className="absolute inset-0 transition-transform duration-500 ease-out"
-        style={{
-          transform: `translate3d(${parallax.x * -10}px, ${parallax.y * -6}px, 0)`,
-        }}
+        ref={celestialRef}
+        className="absolute inset-0 will-change-transform transition-transform duration-500 ease-out"
       >
         {/* Morning Sun */}
         <div
@@ -173,46 +203,47 @@ export const AmbientRoomEffects: React.FC<AmbientRoomEffectsProps> = ({
         </div>
       </div>
 
-      {/* 3. Crisp Drifting Clouds (Morning & Sunset) */}
+      {/* 3. Crisp Drifting Clouds (GPU-friendly radial gradients, zero blur filters) */}
       <div
         className={`absolute inset-0 transition-opacity duration-1000 ${
           isEvening ? 'opacity-10' : 'opacity-90'
         }`}
       >
         <div
-          className="cloud-drift absolute top-14 -left-24 h-16 w-64 rounded-full blur-lg"
+          className="cloud-drift absolute top-12 -left-24 h-24 w-72 rounded-full"
           style={{
             background: isGolden
-              ? 'linear-gradient(90deg, transparent, rgba(255, 192, 134, 0.78), transparent)'
-              : 'linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.92), transparent)',
+              ? 'radial-gradient(ellipse 50% 50% at 50% 50%, rgba(255, 192, 134, 0.72) 0%, rgba(255, 192, 134, 0.28) 48%, transparent 74%)'
+              : 'radial-gradient(ellipse 50% 50% at 50% 50%, rgba(255, 255, 255, 0.88) 0%, rgba(255, 255, 255, 0.38) 48%, transparent 74%)',
             animationDuration: '32s',
           }}
         />
         <div
-          className="cloud-drift absolute top-28 -left-32 h-20 w-80 rounded-full blur-xl"
+          className="cloud-drift absolute top-24 -left-32 h-28 w-96 rounded-full"
           style={{
             background: isGolden
-              ? 'linear-gradient(90deg, transparent, rgba(242, 142, 126, 0.65), transparent)'
-              : 'linear-gradient(90deg, transparent, rgba(255, 248, 252, 0.85), transparent)',
+              ? 'radial-gradient(ellipse 50% 50% at 50% 50%, rgba(242, 142, 126, 0.58) 0%, rgba(242, 142, 126, 0.22) 50%, transparent 75%)'
+              : 'radial-gradient(ellipse 50% 50% at 50% 50%, rgba(255, 248, 252, 0.82) 0%, rgba(255, 248, 252, 0.34) 50%, transparent 75%)',
             animationDuration: '44s',
             animationDelay: '-14s',
           }}
         />
       </div>
 
-      {/* 4. Night Starfield + Shooting Stars */}
+      {/* 4. Night Starfield + Shooting Stars (compositor-friendly soft radial glow) */}
       {isEvening && (
         <div className="absolute inset-0">
           {NIGHT_STARS.map(([left, top, size, delay], i) => (
             <span
               key={i}
-              className="sparkle-blink absolute rounded-full bg-[#FFF8DC]"
+              className="sparkle-blink absolute rounded-full"
               style={{
                 left: `${left}%`,
                 top: `${top}%`,
-                width: `${size * 2}px`,
-                height: `${size * 2}px`,
-                boxShadow: `0 0 ${size * 5}px rgba(255, 240, 178, 0.95)`,
+                width: `${size * 5}px`,
+                height: `${size * 5}px`,
+                background:
+                  'radial-gradient(circle, #FFFDF0 0%, rgba(255, 240, 178, 0.55) 42%, transparent 72%)',
                 animationDelay: `${delay}s`,
               }}
             />
@@ -230,9 +261,9 @@ export const AmbientRoomEffects: React.FC<AmbientRoomEffectsProps> = ({
 
       {/* 5. Shimmering Diagonal Sunbeams */}
       <div
-        className="ray-shimmer absolute -inset-12 transition-all duration-1000"
+        ref={sunbeamRef}
+        className="ray-shimmer absolute -inset-12 will-change-transform transition-all duration-1000"
         style={{
-          transform: `translate3d(${parallax.x * 16}px, ${parallax.y * 10}px, 0)`,
           background: isEvening
             ? 'radial-gradient(circle 520px at 50% 14%, rgba(255, 206, 118, 0.22) 0%, transparent 72%)'
             : isGolden
@@ -280,7 +311,7 @@ export const AmbientRoomEffects: React.FC<AmbientRoomEffectsProps> = ({
       )}
     </div>
   );
-};
+});
 
 /**
  * Foreground living particles floating AROUND the bookcases (z-20, pointer-events-none):
@@ -288,7 +319,7 @@ export const AmbientRoomEffects: React.FC<AmbientRoomEffectsProps> = ({
  * - Afternoon: Detailed vibrant orange & crimson Autumn Maple Leaves drifting down
  * - Evening: Bright pulsing golden-lime Fireflies (Đom đóm) weaving across the night room
  */
-export const AmbientForegroundParticles: React.FC<{ mood: RoomMood }> = ({
+export const AmbientForegroundParticles: React.FC<{ mood: RoomMood }> = React.memo(({
   mood,
 }) => {
   if (mood === 'morning') {
@@ -298,7 +329,7 @@ export const AmbientForegroundParticles: React.FC<{ mood: RoomMood }> = ({
           <svg
             key={idx}
             viewBox="0 0 24 24"
-            className="sakura-fall absolute -top-8 drop-shadow-[0_2px_4px_rgba(214,82,126,0.28)]"
+            className="sakura-fall will-change-transform absolute -top-8"
             style={{
               left: p.left,
               width: `${p.size}px`,
@@ -333,7 +364,7 @@ export const AmbientForegroundParticles: React.FC<{ mood: RoomMood }> = ({
           <svg
             key={idx}
             viewBox="0 0 36 36"
-            className="maple-fall absolute -top-10 drop-shadow-[0_3px_5px_rgba(92,24,8,0.35)]"
+            className="maple-fall will-change-transform absolute -top-10"
             style={{
               left: leaf.left,
               width: `${leaf.size}px`,
@@ -360,31 +391,33 @@ export const AmbientForegroundParticles: React.FC<{ mood: RoomMood }> = ({
     );
   }
 
-  // Evening: Vivid pulsing Golden Fireflies (Đom đóm)
+  // Evening: Vivid pulsing Golden Fireflies (Đom đóm) using GPU-friendly radial gradients
   return (
     <div className="pointer-events-none fixed inset-0 z-20 overflow-hidden">
-      {NIGHT_FIREFLIES.map((f, idx) => (
-        <span
-          key={idx}
-          className="firefly-glow absolute rounded-full"
-          style={{
-            left: f.left,
-            top: f.top,
-            width: `${f.size}px`,
-            height: `${f.size}px`,
-            backgroundColor: idx % 2 === 0 ? '#FFF29C' : '#E2FF8A',
-            boxShadow:
-              idx % 2 === 0
-                ? '0 0 14px 5px rgba(255, 224, 102, 0.92), 0 0 28px 10px rgba(255, 196, 64, 0.45)'
-                : '0 0 14px 5px rgba(210, 255, 112, 0.88), 0 0 26px 10px rgba(182, 245, 76, 0.4)',
-            animationDelay: f.delay,
-            animationDuration: f.dur,
-          }}
-        />
-      ))}
+      {NIGHT_FIREFLIES.map((f, idx) => {
+        const outerSize = Math.round(f.size * 4.2);
+        return (
+          <span
+            key={idx}
+            className="firefly-glow will-change-transform absolute rounded-full"
+            style={{
+              left: f.left,
+              top: f.top,
+              width: `${outerSize}px`,
+              height: `${outerSize}px`,
+              background:
+                idx % 2 === 0
+                  ? 'radial-gradient(circle, #FFFCE0 0%, #FFE47A 26%, rgba(255, 210, 80, 0.35) 55%, transparent 72%)'
+                  : 'radial-gradient(circle, #F4FFD1 0%, #D2FF70 26%, rgba(182, 245, 76, 0.32) 55%, transparent 72%)',
+              animationDelay: f.delay,
+              animationDuration: f.dur,
+            }}
+          />
+        );
+      })}
     </div>
   );
-};
+});
 
 /**
  * Tactile Brass Pull-Chain Cord hanging from top-left corner.
@@ -392,7 +425,7 @@ export const AmbientForegroundParticles: React.FC<{ mood: RoomMood }> = ({
 export const PullChainSwitch: React.FC<{
   mood: RoomMood;
   onPull: () => void;
-}> = ({ mood, onPull }) => {
+}> = React.memo(({ mood, onPull }) => {
   const [pulling, setPulling] = useState(false);
   const [showWhisper, setShowWhisper] = useState(false);
 
@@ -466,4 +499,4 @@ export const PullChainSwitch: React.FC<{
       </div>
     </div>
   );
-};
+});

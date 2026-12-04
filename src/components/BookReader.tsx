@@ -169,11 +169,6 @@ export const BookReader: React.FC<BookReaderProps> = ({
   const [bookmarkNote, setBookmarkNote] = useState<string>('');
   const [pageInput, setPageInput] = useState<string>(String(startPage));
   const [justFinishedBanner, setJustFinishedBanner] = useState<boolean>(false);
-  const [spotlight, setSpotlight] = useState<{
-    x: number;
-    y: number;
-    active: boolean;
-  }>({ x: 0, y: 0, active: false });
 
   const flipContainerRef = useRef<HTMLDivElement | null>(null);
   const pageFlipRef = useRef<PageFlip | null>(null);
@@ -181,16 +176,36 @@ export const BookReader: React.FC<BookReaderProps> = ({
   const populatedRef = useRef<Set<number>>(new Set());
   const currentPageRef = useRef<number>(startPage);
   const prevTotalRef = useRef<number>(progress.totalPages || book.totalPages);
+  const coverUrlRef = useRef<string | null>(coverUrl);
+  coverUrlRef.current = coverUrl;
+  const spotlightRef = useRef<HTMLDivElement | null>(null);
+  const spotlightRafRef = useRef<number>(0);
 
   useEffect(() => {
     currentPageRef.current = currentPage;
   }, [currentPage]);
 
   useEffect(() => {
-    const onResize = () =>
-      setViewport({ w: window.innerWidth, h: window.innerHeight });
+    let timerId = 0;
+    const onResize = () => {
+      window.clearTimeout(timerId);
+      timerId = window.setTimeout(() => {
+        setViewport({ w: window.innerWidth, h: window.innerHeight });
+      }, 180);
+    };
     window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
+    return () => {
+      window.removeEventListener('resize', onResize);
+      window.clearTimeout(timerId);
+    };
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (spotlightRafRef.current) {
+        window.cancelAnimationFrame(spotlightRafRef.current);
+      }
+    };
   }, []);
 
   // Compute crisp single-page dimensions for StPageFlip
@@ -346,18 +361,48 @@ export const BookReader: React.FC<BookReaderProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [paginated?.totalPages]);
 
-  // Populate HTML for a window of pages around centerIdx (0-based) for instant 0ms rendering
+  const renderCoverNode = useCallback(
+    (el: HTMLElement) => {
+      const currentCover = coverUrlRef.current;
+      if (book.id === 'truong-ca-achilles') {
+        el.innerHTML = `<div class="stf-cover-wrap">${buildAchillesCoverSvgHtml()}</div>`;
+      } else if (currentCover) {
+        el.innerHTML = `<div class="stf-cover-wrap"><img src="${currentCover}" alt="${escapeHtml(book.title)}" decoding="async" style="width:100%;height:100%;object-fit:cover;object-position:top;" /></div>`;
+      } else {
+        el.innerHTML = `<div class="stf-cover-wrap stf-cover-fallback" style="background:${book.spineColor};color:${book.spineTextColor}">
+          <div style="font-size:11px;letter-spacing:0.2em;text-transform:uppercase;opacity:0.75">${escapeHtml(book.genre)}</div>
+          <div style="font-family:'Cormorant Garamond',serif;font-size:34px;font-weight:700;line-height:1.15">${escapeHtml(book.title)}</div>
+          <div style="font-family:'Newsreader',serif;font-style:italic;opacity:0.85">${escapeHtml(book.author)}</div>
+        </div>`;
+      }
+    },
+    [book]
+  );
+
+  // Populate HTML for a tight window around centerIdx (0-based) and evict distant DOM nodes to keep long books fast
   const populateWindow = useCallback(
     (centerIdx: number) => {
       if (!paginated) return;
       const nodes = pageNodesRef.current;
+      const keepStart = Math.max(0, centerIdx - 14);
+      const keepEnd = Math.min(nodes.length - 1, centerIdx + 16);
+
+      // Evict far-away pages (keep Page 0 cover always intact)
+      for (const existingIdx of Array.from(populatedRef.current)) {
+        if (existingIdx !== 0 && (existingIdx < keepStart || existingIdx > keepEnd)) {
+          const farEl = nodes[existingIdx];
+          if (farEl) farEl.innerHTML = '';
+          populatedRef.current.delete(existingIdx);
+        }
+      }
+
       const start = Math.max(0, centerIdx - 6);
       const end = Math.min(nodes.length - 1, centerIdx + 8);
 
-      for (let idx = start; idx <= end; idx++) {
-        if (populatedRef.current.has(idx)) continue;
+      const populateSingleIdx = (idx: number) => {
+        if (populatedRef.current.has(idx)) return;
         const el = nodes[idx];
-        if (!el) continue;
+        if (!el) return;
         populatedRef.current.add(idx);
 
         const pageNum = idx + 1;
@@ -367,26 +412,17 @@ export const BookReader: React.FC<BookReaderProps> = ({
           loadPdfDocument(book)
             .then((doc) => renderPageToDataUrl(doc, pageNum, pageDims.width))
             .then((imgUrl) => {
-              el.innerHTML = `<div class="stf-cover-wrap" style="background:#fff;display:flex;align-items:center;justify-content:center;"><img src="${imgUrl}" alt="Trang ${pageNum}" style="max-width:100%;max-height:100%;object-fit:contain;" /></div>`;
+              if (populatedRef.current.has(idx)) {
+                el.innerHTML = `<div class="stf-cover-wrap" style="background:#fff;display:flex;align-items:center;justify-content:center;"><img src="${imgUrl}" alt="Trang ${pageNum}" decoding="async" style="max-width:100%;max-height:100%;object-fit:contain;" /></div>`;
+              }
             })
             .catch(() => {});
-          continue;
+          return;
         }
 
         if (pageNum === 1) {
-          // Page 1: Cover Page
-          if (book.id === 'truong-ca-achilles') {
-            el.innerHTML = `<div class="stf-cover-wrap">${buildAchillesCoverSvgHtml()}</div>`;
-          } else if (coverUrl) {
-            el.innerHTML = `<div class="stf-cover-wrap"><img src="${coverUrl}" alt="${escapeHtml(book.title)}" style="width:100%;height:100%;object-fit:cover;object-position:top;" /></div>`;
-          } else {
-            el.innerHTML = `<div class="stf-cover-wrap stf-cover-fallback" style="background:${book.spineColor};color:${book.spineTextColor}">
-              <div style="font-size:11px;letter-spacing:0.2em;text-transform:uppercase;opacity:0.75">${escapeHtml(book.genre)}</div>
-              <div style="font-family:'Cormorant Garamond',serif;font-size:34px;font-weight:700;line-height:1.15">${escapeHtml(book.title)}</div>
-              <div style="font-family:'Newsreader',serif;font-style:italic;opacity:0.85">${escapeHtml(book.author)}</div>
-            </div>`;
-          }
-          continue;
+          renderCoverNode(el);
+          return;
         }
 
         const blocks: PageBlock[] = paginated.pages[idx - 1] || [];
@@ -414,9 +450,16 @@ export const BookReader: React.FC<BookReaderProps> = ({
             <div class="stf-page-num">${pageNum}</div>
           </div>
         `;
+      };
+
+      if (nodes.length > 0 && !populatedRef.current.has(0)) {
+        populateSingleIdx(0);
+      }
+      for (let idx = start; idx <= end; idx++) {
+        populateSingleIdx(idx);
       }
     },
-    [paginated, book, coverUrl, fontSize, isMobile]
+    [paginated, book, fontSize, isMobile, pageDims.width, renderCoverNode]
   );
 
   // Mount / Re-mount StPageFlip cleanly when book, fontSize, or page dimensions change
@@ -493,12 +536,17 @@ export const BookReader: React.FC<BookReaderProps> = ({
     };
   }, [paginated, pageDims.width, pageDims.height, isMobile, populateWindow]);
 
-  // If coverUrl loads after initial mount, refresh page 0 cleanly
+  // If coverUrl loads after initial mount, refresh ONLY page 0 without destroying PageFlip or evicting active pages
   useEffect(() => {
-    if (!coverUrl || book.id === 'truong-ca-achilles') return;
-    populatedRef.current.delete(0);
-    populateWindow(0);
-  }, [coverUrl, book.id, populateWindow]);
+    if (!coverUrl || book.id === 'truong-ca-achilles' || paginated?.isScannedPdf) {
+      return;
+    }
+    const coverEl = pageNodesRef.current[0];
+    if (coverEl) {
+      renderCoverNode(coverEl);
+      populatedRef.current.add(0);
+    }
+  }, [coverUrl, book.id, paginated?.isScannedPdf, renderCoverNode]);
 
   // Debounced progress persistence
   useEffect(() => {
@@ -573,9 +621,12 @@ export const BookReader: React.FC<BookReaderProps> = ({
   }, [goNext, goPrev, onClose]);
 
   const theme = THEME_VARS[paperTheme];
-  const activeChapter = [...toc]
-    .reverse()
-    .find((item) => item.page <= currentPage);
+  const activeChapter = useMemo(() => {
+    for (let i = toc.length - 1; i >= 0; i--) {
+      if (toc[i].page <= currentPage) return toc[i];
+    }
+    return undefined;
+  }, [toc, currentPage]);
 
   const activeBookmark =
     progress.bookmarks.find(
@@ -1015,22 +1066,34 @@ export const BookReader: React.FC<BookReaderProps> = ({
             onMouseMove={(e) => {
               if (paperTheme !== 'night') return;
               const rect = e.currentTarget.getBoundingClientRect();
-              setSpotlight({
-                x: e.clientX - rect.left,
-                y: e.clientY - rect.top,
-                active: true,
+              const x = e.clientX - rect.left;
+              const y = e.clientY - rect.top;
+              if (spotlightRafRef.current) return;
+              spotlightRafRef.current = window.requestAnimationFrame(() => {
+                spotlightRafRef.current = 0;
+                const el = spotlightRef.current;
+                if (!el) return;
+                el.style.opacity = '1';
+                el.style.background = `radial-gradient(circle 240px at ${x}px ${y}px, rgba(255, 242, 200, 0.46) 0%, rgba(255, 218, 142, 0.22) 38%, rgba(255, 198, 110, 0.06) 64%, transparent 82%)`;
               });
             }}
-            onMouseLeave={() =>
-              setSpotlight((s) => (s.active ? { ...s, active: false } : s))
-            }
+            onMouseLeave={() => {
+              if (spotlightRafRef.current) {
+                window.cancelAnimationFrame(spotlightRafRef.current);
+                spotlightRafRef.current = 0;
+              }
+              if (spotlightRef.current) {
+                spotlightRef.current.style.opacity = '0';
+              }
+            }}
           >
-            {/* Bright Night-Mode Cursor Reading Spotlight */}
-            {paperTheme === 'night' && spotlight.active && (
+            {/* Bright Night-Mode Cursor Reading Spotlight (direct DOM + RAF, zero re-renders) */}
+            {paperTheme === 'night' && (
               <div
-                className="pointer-events-none absolute inset-2.5 z-30 rounded-md"
+                ref={spotlightRef}
+                className="pointer-events-none absolute inset-2.5 z-30 rounded-md transition-opacity duration-150"
                 style={{
-                  background: `radial-gradient(circle 240px at ${spotlight.x}px ${spotlight.y}px, rgba(255, 242, 200, 0.46) 0%, rgba(255, 218, 142, 0.22) 38%, rgba(255, 198, 110, 0.06) 64%, transparent 82%)`,
+                  opacity: 0,
                   mixBlendMode: 'screen',
                 }}
               />

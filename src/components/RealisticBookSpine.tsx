@@ -19,7 +19,7 @@ export const RealisticBookSpine: React.FC<{
   book: BookItem;
   coverThumbUrl?: string | null;
   spineWidth: number;
-}> = ({ book, coverThumbUrl, spineWidth }) => {
+}> = React.memo(({ book, coverThumbUrl, spineWidth }) => {
   const isAchilles = book.id === 'truong-ca-achilles';
   const pubYear = book.year || (isAchilles ? '2011' : 'PDF');
   const titleLen = book.title.length;
@@ -55,6 +55,7 @@ export const RealisticBookSpine: React.FC<{
     <div
       className="relative flex h-full w-full flex-col items-center justify-between overflow-hidden rounded-t-[5px] rounded-b-[2px] px-1 py-2"
       style={{
+        contain: 'strict',
         backgroundColor: book.spineColor,
         color: book.spineTextColor,
         backgroundImage: `
@@ -93,6 +94,8 @@ export const RealisticBookSpine: React.FC<{
           <img
             src={coverThumbUrl}
             alt=""
+            loading="lazy"
+            decoding="async"
             className="h-full w-full object-contain"
           />
         ) : (
@@ -159,4 +162,4 @@ export const RealisticBookSpine: React.FC<{
       </div>
     </div>
   );
-};
+});

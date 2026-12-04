@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen, CheckCircle2, Plus, Trash2 } from 'lucide-react';
 import { BookItem, BookProgress, BookSeriesInfo } from '../types/book';
 import { getBookCoverUrl } from '../utils/pdfEngine';
@@ -24,26 +24,24 @@ interface BookshelfProps {
  * - Clicking the spine pulls out the FULL front cover cleanly in front (z-50) without clipping or pushing neighbors off the shelf!
  */
 const InlineFlipBook: React.FC<{
+  bookKey: string;
   book: BookItem;
   progress?: BookProgress;
   isExpanded: boolean;
-  isThisHovered: boolean;
   heightPct: string;
   alignPopup?: 'left' | 'center' | 'right';
   inSeriesBox?: boolean;
-  onHoverChange: (hovered: boolean) => void;
-  onToggleExpand: () => void;
-  onOpenReader: () => void;
-  onDelete?: () => void;
-}> = ({
+  onToggleExpand: (key: string) => void;
+  onOpenReader: (book: BookItem) => void;
+  onDelete?: (bookId: string) => void;
+}> = React.memo(({
+  bookKey,
   book,
   progress,
   isExpanded,
-  isThisHovered,
   heightPct,
   alignPopup = 'center',
   inSeriesBox = false,
-  onHoverChange,
   onToggleExpand,
   onOpenReader,
   onDelete,
@@ -59,7 +57,8 @@ const InlineFlipBook: React.FC<{
       setCoverUrl(book.coverUrl);
       return;
     }
-    if (!book.pdfUrl || coverUrl) return;
+    // Only extract PDF Page-1 cover lazily when expanded or for user-uploaded custom PDFs
+    if (!book.pdfUrl || coverUrl || (!isExpanded && !book.isCustom)) return;
     let active = true;
     getBookCoverUrl(book).then((url) => {
       if (active) setCoverUrl(url);
@@ -67,7 +66,7 @@ const InlineFlipBook: React.FC<{
     return () => {
       active = false;
     };
-  }, [book, isAchilles, coverUrl]);
+  }, [book, isAchilles, coverUrl, isExpanded]);
 
   const spineWidth = getBookSpineWidth(progress?.totalPages || book.totalPages);
   const pageBlockThickness = Math.max(8, Math.min(18, Math.round(spineWidth * 0.25)));
@@ -81,23 +80,24 @@ const InlineFlipBook: React.FC<{
 
   return (
     <div
-      className={`relative flex ${inSeriesBox ? 'h-full' : heightPct} shrink-0 flex-col items-center justify-end`}
+      className={`group/book relative flex ${inSeriesBox ? 'h-full' : heightPct} shrink-0 flex-col items-center justify-end ${
+        isExpanded ? 'z-[60]' : 'z-10 hover:z-30'
+      }`}
       style={{
         width: `${spineWidth}px`,
-        zIndex: isExpanded ? 60 : isThisHovered ? 30 : 10,
       }}
-      onMouseEnter={() => onHoverChange(true)}
-      onMouseLeave={() => onHoverChange(false)}
       onClick={(e) => e.stopPropagation()}
     >
-      {book.isCustom && onDelete && (isThisHovered || isExpanded) && (
+      {book.isCustom && onDelete && (
         <button
           type="button"
           onClick={(e) => {
             e.stopPropagation();
-            onDelete();
+            onDelete(book.id);
           }}
-          className="absolute -top-2 -left-2 z-50 flex h-5 w-5 items-center justify-center rounded-full bg-[#8E2C2C] text-white shadow"
+          className={`absolute -top-2 -left-2 z-50 flex h-5 w-5 items-center justify-center rounded-full bg-[#8E2C2C] text-white shadow transition-opacity ${
+            isExpanded ? 'opacity-100' : 'opacity-0 group-hover/book:opacity-100'
+          }`}
           title="Xóa sách"
         >
           <Trash2 className="h-3 w-3" />
@@ -107,7 +107,7 @@ const InlineFlipBook: React.FC<{
       {/* Book Spine standing cleanly in its exact slot (no shifting/clipping!) */}
       <button
         type="button"
-        onClick={onToggleExpand}
+        onClick={() => onToggleExpand(bookKey)}
         style={{ width: `${spineWidth}px` }}
         className={`spine-book-btn relative h-full overflow-hidden rounded-t-[4px] rounded-b-[2px] shadow-[4px_8px_14px_rgba(14,10,6,0.52)] focus:outline-none focus:ring-2 focus:ring-[#D4A857] ${
           isExpanded ? 'opacity-25' : 'opacity-100'
@@ -133,7 +133,7 @@ const InlineFlipBook: React.FC<{
       {isExpanded && (
         <button
           type="button"
-          onClick={onOpenReader}
+          onClick={() => onOpenReader(book)}
           className={`animate-cover-reveal group/cover absolute bottom-0 ${coverPositionClass} z-50 flex h-[112%] min-h-[210px] w-[166px] sm:w-[178px] -translate-y-2 text-left transition-transform duration-300 hover:scale-[1.03] focus:outline-none`}
         >
           <div
@@ -153,6 +153,7 @@ const InlineFlipBook: React.FC<{
               <img
                 src={coverUrl}
                 alt={book.title}
+                decoding="async"
                 className="h-full w-full object-cover object-top"
               />
             ) : (
@@ -203,7 +204,7 @@ const InlineFlipBook: React.FC<{
       )}
     </div>
   );
-};
+});
 
 /** Larger, Image-1 proportioned Standing Hardwood Bookcase Frame */
 const StandingBookcaseFrame: React.FC<{
@@ -372,7 +373,7 @@ function buildAndPackShelfUnits(
   ];
 }
 
-export const Bookshelf: React.FC<BookshelfProps> = ({
+export const Bookshelf: React.FC<BookshelfProps> = React.memo(({
   books,
   progressMap,
   roomMood,
@@ -382,38 +383,77 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
 }) => {
   // Start focused on LEFT Cabinet (0) as requested! Fill order: Left (0) -> Middle (1) -> Right (2)
   const [activeCabinet, setActiveCabinet] = useState<0 | 1 | 2>(0);
-  const [dragOffset, setDragOffset] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
-  const [hoveredBookKey, setHoveredBookKey] = useState<string | null>(null);
   const [expandedBookKey, setExpandedBookKey] = useState<string | null>(null);
 
   const dragStartX = useRef<number | null>(null);
+  const dragOffsetRef = useRef(0);
+  const trackRef = useRef<HTMLDivElement | null>(null);
+  const progressMapRef = useRef(progressMap);
+  progressMapRef.current = progressMap;
+
+  // Wider Image-1 cabinet slot (66% width) -> 17% side margin showing neighboring cabinet edge!
+  // activeCabinet = 0 (Left) -> +17%
+  // activeCabinet = 1 (Middle) -> -49%
+  // activeCabinet = 2 (Right) -> -115%
+  const basePercent = 17 - activeCabinet * 66;
 
   const handlePointerDown = (e: React.PointerEvent) => {
     if ((e.target as HTMLElement).closest('button')) return;
     dragStartX.current = e.clientX;
+    dragOffsetRef.current = 0;
+    if (trackRef.current) {
+      trackRef.current.style.transition = 'none';
+    }
     setIsDragging(true);
   };
 
   const handlePointerMove = (e: React.PointerEvent) => {
     if (dragStartX.current === null) return;
-    const dx = e.clientX - dragStartX.current;
-    setDragOffset(Math.max(-280, Math.min(280, dx)));
+    const dx = Math.max(-280, Math.min(280, e.clientX - dragStartX.current));
+    dragOffsetRef.current = dx;
+    if (trackRef.current) {
+      trackRef.current.style.transform = `translate3d(calc(${basePercent}% + ${dx}px), 0, 0)`;
+    }
   };
 
   const handlePointerUp = () => {
     if (dragStartX.current === null) return;
-    if (dragOffset < -60 && activeCabinet < 2) {
+    const dx = dragOffsetRef.current;
+    if (trackRef.current) {
+      trackRef.current.style.transition = 'transform 0.65s cubic-bezier(0.22, 1, 0.36, 1)';
+      trackRef.current.style.transform = `translate3d(${basePercent}%, 0, 0)`;
+    }
+    if (dx < -60 && activeCabinet < 2) {
       setActiveCabinet((c) => (c + 1) as 0 | 1 | 2);
       setExpandedBookKey(null);
-    } else if (dragOffset > 60 && activeCabinet > 0) {
+    } else if (dx > 60 && activeCabinet > 0) {
       setActiveCabinet((c) => (c - 1) as 0 | 1 | 2);
       setExpandedBookKey(null);
     }
     dragStartX.current = null;
-    setDragOffset(0);
+    dragOffsetRef.current = 0;
     setIsDragging(false);
   };
+
+  const handleToggleExpand = useCallback((key: string) => {
+    setExpandedBookKey((cur) => (cur === key ? null : key));
+  }, []);
+
+  const handleOpenReader = useCallback(
+    (book: BookItem) => {
+      const prog = progressMapRef.current[book.id];
+      onOpenBook(book, prog?.bookmarkedPage || prog?.currentPage);
+    },
+    [onOpenBook]
+  );
+
+  const handleDeleteBook = useCallback(
+    (bookId: string) => {
+      onDeleteCustomBook?.(bookId);
+    },
+    [onDeleteCustomBook]
+  );
 
   const packedCabinets = useMemo(
     () => buildAndPackShelfUnits(books, progressMap),
@@ -502,12 +542,6 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
     return { cIdx: 2, tierIdx: 2 };
   })();
 
-  // Wider Image-1 cabinet slot (66% width) -> 17% side margin showing neighboring cabinet edge!
-  // activeCabinet = 0 (Left) -> +17%
-  // activeCabinet = 1 (Middle) -> -49%
-  // activeCabinet = 2 (Right) -> -115%
-  const basePercent = 17 - activeCabinet * 66;
-
   return (
     <div
       className={`relative flex h-full w-full flex-col overflow-hidden select-none ${
@@ -520,12 +554,11 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
       onClick={() => setExpandedBookKey(null)}
     >
       <div
-        className="flex flex-1 min-h-0 items-end"
+        ref={trackRef}
+        className="flex flex-1 min-h-0 items-end will-change-transform"
         style={{
-          transform: `translate3d(calc(${basePercent}% + ${dragOffset}px), 0, 0)`,
-          transition: isDragging
-            ? 'none'
-            : 'transform 0.65s cubic-bezier(0.22, 1, 0.36, 1)',
+          transform: `translate3d(${basePercent}%, 0, 0)`,
+          transition: 'transform 0.65s cubic-bezier(0.22, 1, 0.36, 1)',
         }}
       >
         {([0, 1, 2] as const).map((cIdx) => {
@@ -594,28 +627,15 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                                   return (
                                     <InlineFlipBook
                                       key={key}
+                                      bookKey={key}
                                       book={book}
                                       progress={progressMap[book.id]}
                                       isExpanded={expandedBookKey === key}
-                                      isThisHovered={hoveredBookKey === key}
                                       heightPct="h-full"
                                       alignPopup={boxAlign}
                                       inSeriesBox
-                                      onHoverChange={(h) =>
-                                        setHoveredBookKey(h ? key : null)
-                                      }
-                                      onToggleExpand={() =>
-                                        setExpandedBookKey((cur) =>
-                                          cur === key ? null : key
-                                        )
-                                      }
-                                      onOpenReader={() =>
-                                        onOpenBook(
-                                          book,
-                                          progressMap[book.id]?.bookmarkedPage ||
-                                            progressMap[book.id]?.currentPage
-                                        )
-                                      }
+                                      onToggleExpand={handleToggleExpand}
+                                      onOpenReader={handleOpenReader}
                                     />
                                   );
                                 })}
@@ -633,30 +653,17 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
                         return (
                           <InlineFlipBook
                             key={key}
+                            bookKey={key}
                             book={book}
                             progress={progressMap[book.id]}
                             isExpanded={expandedBookKey === key}
-                            isThisHovered={hoveredBookKey === key}
                             heightPct={hPct}
                             alignPopup={alignPopup}
-                            onHoverChange={(h) =>
-                              setHoveredBookKey(h ? key : null)
-                            }
-                            onToggleExpand={() =>
-                              setExpandedBookKey((cur) =>
-                                cur === key ? null : key
-                              )
-                            }
-                            onOpenReader={() =>
-                              onOpenBook(
-                                book,
-                                progressMap[book.id]?.bookmarkedPage ||
-                                  progressMap[book.id]?.currentPage
-                              )
-                            }
+                            onToggleExpand={handleToggleExpand}
+                            onOpenReader={handleOpenReader}
                             onDelete={
                               book.isCustom && onDeleteCustomBook
-                                ? () => onDeleteCustomBook(book.id)
+                                ? handleDeleteBook
                                 : undefined
                             }
                           />
@@ -694,4 +701,4 @@ export const Bookshelf: React.FC<BookshelfProps> = ({
       </div>
     </div>
   );
-};
+});

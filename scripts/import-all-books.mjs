@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import zlib from 'zlib';
+import { execFileSync } from 'child_process';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 
 const SACH_DIR = 'd:/sachcuatoi/sach';
@@ -621,6 +622,7 @@ for (const file of files) {
 
   // 1. Extract real Page-1 Cover PNG & sample its real dominant color for the book spine!
   const coverFilePath = path.join(OUT_COVER_DIR, `${meta.id}.png`);
+  const coverJpgPath = path.join(OUT_COVER_DIR, `${meta.id}.jpg`);
   let hasCoverPng = false;
   let sampledColors = null;
   if (meta.id !== 'truong-ca-achilles') {
@@ -689,7 +691,7 @@ for (const file of files) {
     spineAccent: sampledColors?.spineAccent || meta.spineAccent,
     spineTextColor: sampledColors?.spineTextColor || meta.spineTextColor,
     totalPages: estimatedPages,
-    coverUrl: hasCoverPng ? `./books/covers/${meta.id}.png` : undefined,
+    coverUrl: hasCoverPng || fs.existsSync(coverJpgPath) ? `./books/covers/${meta.id}.jpg` : undefined,
     textUrl: !isScanned ? `./books/text/${meta.id}.json` : undefined,
     pdfUrl: isScanned
       ? `./books/${meta.id}.pdf`
@@ -759,4 +761,16 @@ const tsLines = [
 ];
 
 fs.writeFileSync('d:/sachcuatoi/src/data/defaultBooks.ts', tsLines.join('\n'));
+
+// Automatically compress any newly extracted PNG covers to crisp lightweight JPEGs
+try {
+  execFileSync(
+    'powershell',
+    ['-ExecutionPolicy', 'Bypass', '-File', path.join(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), 'optimize-covers.ps1')],
+    { stdio: 'inherit' }
+  );
+} catch (err) {
+  console.warn('Warning: optimize-covers.ps1 failed:', err?.message || err);
+}
+
 console.log(`\nSuccessfully rebuilt ${catalog.length} books!`);
