@@ -38,63 +38,6 @@ const NIGHT_STARS = [
   [3, 62, 2.2, 2.0],
 ];
 
-const SAKURA_PETALS = [
-  { left: '4%', size: 18, delay: '0s', dur: '10.5s', color: '#F47EA1' },
-  { left: '11%', size: 14, delay: '-2.4s', dur: '12.5s', color: '#FA9CB8' },
-  { left: '18%', size: 20, delay: '-5.1s', dur: '11.2s', color: '#EA628C' },
-  { left: '25%', size: 15, delay: '-1.2s', dur: '13.4s', color: '#F78FAE' },
-  { left: '33%', size: 17, delay: '-7.8s', dur: '12s', color: '#FDB4C9' },
-  { left: '42%', size: 13, delay: '-3.6s', dur: '14s', color: '#F47EA1' },
-  { left: '54%', size: 18, delay: '-6.2s', dur: '11.8s', color: '#EB6A92' },
-  { left: '63%', size: 15, delay: '-0.8s', dur: '13s', color: '#FA9CB8' },
-  { left: '72%', size: 20, delay: '-4.4s', dur: '10.8s', color: '#F2759B' },
-  { left: '80%', size: 16, delay: '-8.5s', dur: '12.2s', color: '#F9A8C0' },
-  { left: '87%', size: 19, delay: '-2.1s', dur: '11.5s', color: '#EA628C' },
-  { left: '93%', size: 15, delay: '-5.9s', dur: '13.2s', color: '#F78FAE' },
-  { left: '8%', size: 16, delay: '-9.1s', dur: '12.8s', color: '#FDB4C9' },
-  { left: '76%', size: 14, delay: '-7.0s', dur: '11.6s', color: '#F47EA1' },
-  { left: '21%', size: 17, delay: '-4.0s', dur: '13.8s', color: '#EB6A92' },
-  { left: '96%', size: 16, delay: '-1.6s', dur: '12.4s', color: '#FA9CB8' },
-];
-
-const MAPLE_LEAVES = [
-  { left: '5%', size: 28, delay: '0s', dur: '11s', color: '#D9381E' },
-  { left: '13%', size: 24, delay: '-3.2s', dur: '13s', color: '#F06C1F' },
-  { left: '21%', size: 30, delay: '-6.1s', dur: '12s', color: '#C42323' },
-  { left: '29%', size: 22, delay: '-1.5s', dur: '14.2s', color: '#F59326' },
-  { left: '40%', size: 26, delay: '-8.0s', dur: '12.8s', color: '#E04D1C' },
-  { left: '56%', size: 25, delay: '-4.6s', dur: '11.6s', color: '#CC2929' },
-  { left: '68%', size: 29, delay: '-2.2s', dur: '13.4s', color: '#F06C1F' },
-  { left: '77%', size: 23, delay: '-7.1s', dur: '12.2s', color: '#E85A1C' },
-  { left: '84%', size: 30, delay: '-0.9s', dur: '11.4s', color: '#C42323' },
-  { left: '91%', size: 24, delay: '-5.4s', dur: '13.6s', color: '#F59326' },
-  { left: '9%', size: 25, delay: '-9.4s', dur: '12.6s', color: '#E04D1C' },
-  { left: '73%', size: 26, delay: '-3.8s', dur: '14s', color: '#D9381E' },
-  { left: '88%', size: 22, delay: '-8.6s', dur: '11.8s', color: '#F06C1F' },
-  { left: '17%', size: 27, delay: '-5.0s', dur: '13.2s', color: '#CC2929' },
-];
-
-const NIGHT_FIREFLIES = [
-  { left: '5%', top: '24%', size: 7, delay: '0s', dur: '7.5s' },
-  { left: '11%', top: '52%', size: 6, delay: '-1.4s', dur: '9s' },
-  { left: '17%', top: '34%', size: 8, delay: '-2.8s', dur: '8.2s' },
-  { left: '23%', top: '72%', size: 6.5, delay: '-0.7s', dur: '10s' },
-  { left: '31%', top: '18%', size: 5.5, delay: '-3.6s', dur: '8.8s' },
-  { left: '44%', top: '14%', size: 6.5, delay: '-2.1s', dur: '9.4s' },
-  { left: '58%', top: '16%', size: 6, delay: '-4.2s', dur: '8.5s' },
-  { left: '70%', top: '24%', size: 7.5, delay: '-1.1s', dur: '7.8s' },
-  { left: '78%', top: '44%', size: 8, delay: '-3.0s', dur: '9.2s' },
-  { left: '84%', top: '26%', size: 6.5, delay: '-0.4s', dur: '8s' },
-  { left: '89%', top: '62%', size: 7.5, delay: '-2.5s', dur: '9.6s' },
-  { left: '94%', top: '38%', size: 6, delay: '-4.8s', dur: '8.4s' },
-  { left: '8%', top: '78%', size: 7, delay: '-1.9s', dur: '9.8s' },
-  { left: '15%', top: '64%', size: 5.5, delay: '-3.9s', dur: '7.6s' },
-  { left: '82%', top: '76%', size: 7, delay: '-2.2s', dur: '8.9s' },
-  { left: '92%', top: '80%', size: 6.5, delay: '-0.9s', dur: '9.1s' },
-  { left: '26%', top: '46%', size: 6, delay: '-4.5s', dur: '8.3s' },
-  { left: '74%', top: '66%', size: 7, delay: '-1.6s', dur: '9.5s' },
-];
-
 interface AmbientRoomEffectsProps {
   mood: RoomMood;
 }
@@ -107,130 +50,93 @@ export const AmbientRoomEffects: React.FC<AmbientRoomEffectsProps> = React.memo(
   const isGolden = mood === 'golden';
   const isEvening = mood === 'evening';
 
-  const celestialRef = useRef<HTMLDivElement | null>(null);
-  const sunbeamRef = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    let rafId = 0;
-    let latestX = 0;
-    let latestY = 0;
-
-    const applyParallax = () => {
-      rafId = 0;
-      if (celestialRef.current) {
-        celestialRef.current.style.transform = `translate3d(${latestX * -10}px, ${latestY * -6}px, 0)`;
-      }
-      if (sunbeamRef.current) {
-        sunbeamRef.current.style.transform = `translate3d(${latestX * 16}px, ${latestY * 10}px, 0)`;
-      }
-    };
-
-    const onMouseMove = (e: MouseEvent) => {
-      if (window.innerWidth < 768) return;
-      latestX = (e.clientX / window.innerWidth - 0.5) * 2;
-      latestY = (e.clientY / window.innerHeight - 0.5) * 2;
-      if (!rafId) {
-        rafId = window.requestAnimationFrame(applyParallax);
-      }
-    };
-
-    window.addEventListener('mousemove', onMouseMove, { passive: true });
-    return () => {
-      window.removeEventListener('mousemove', onMouseMove);
-      if (rafId) window.cancelAnimationFrame(rafId);
-    };
-  }, []);
-
   return (
-    <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
-      {/* 1. Rich, Unmistakable Sky & Room Backdrop (No more washed-out white morning!) */}
+    <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden" style={{ contain: 'strict' }}>
+      {/* 1. Rich, Unmistakable Sky & Room Backdrop (compositor-friendly opacity crossfade) */}
       <div
-        className="absolute inset-0 transition-all duration-1000"
+        className="absolute inset-0 transition-opacity duration-500"
         style={{
-          background: isEvening
-            ? 'radial-gradient(ellipse 80% 58% at 80% 14%, rgba(124, 96, 214, 0.36) 0%, transparent 62%), radial-gradient(ellipse 75% 55% at 18% 75%, rgba(56, 82, 168, 0.28) 0%, transparent 68%), linear-gradient(180deg, #070b1a 0%, #111530 48%, #1a1430 100%)'
-            : isGolden
-              ? 'radial-gradient(ellipse 78% 58% at 16% 24%, rgba(255, 214, 126, 0.88) 0%, transparent 58%), radial-gradient(ellipse 72% 58% at 86% 18%, rgba(226, 118, 134, 0.65) 0%, transparent 66%), linear-gradient(180deg, #6b4f87 0%, #d9795b 42%, #f4b678 78%, #c97352 100%)'
-              : 'radial-gradient(ellipse 68% 52% at 14% 12%, rgba(255, 240, 188, 0.72) 0%, transparent 56%), radial-gradient(ellipse 66% 54% at 86% 20%, rgba(124, 206, 224, 0.55) 0%, transparent 65%), linear-gradient(180deg, #7bc4e6 0%, #a9dcf0 42%, #d8eef4 74%, #f4dbe6 100%)',
+          opacity: isMorning ? 1 : 0,
+          background:
+            'radial-gradient(ellipse 68% 52% at 14% 12%, rgba(255, 240, 188, 0.72) 0%, transparent 56%), radial-gradient(ellipse 66% 54% at 86% 20%, rgba(124, 206, 224, 0.55) 0%, transparent 65%), linear-gradient(180deg, #7bc4e6 0%, #a9dcf0 42%, #d8eef4 74%, #f4dbe6 100%)',
+        }}
+      />
+      <div
+        className="absolute inset-0 transition-opacity duration-500"
+        style={{
+          opacity: isGolden ? 1 : 0,
+          background:
+            'radial-gradient(ellipse 78% 58% at 16% 24%, rgba(255, 214, 126, 0.88) 0%, transparent 58%), radial-gradient(ellipse 72% 58% at 86% 18%, rgba(226, 118, 134, 0.65) 0%, transparent 66%), linear-gradient(180deg, #6b4f87 0%, #d9795b 42%, #f4b678 78%, #c97352 100%)',
+        }}
+      />
+      <div
+        className="absolute inset-0 transition-opacity duration-500"
+        style={{
+          opacity: isEvening ? 1 : 0,
+          background:
+            'radial-gradient(ellipse 80% 58% at 80% 14%, rgba(124, 96, 214, 0.36) 0%, transparent 62%), radial-gradient(ellipse 75% 55% at 18% 75%, rgba(56, 82, 168, 0.28) 0%, transparent 68%), linear-gradient(180deg, #070b1a 0%, #111530 48%, #1a1430 100%)',
         }}
       />
 
-      {/* 2. Celestial Bodies */}
-      <div
-        ref={celestialRef}
-        className="absolute inset-0 will-change-transform transition-transform duration-500 ease-out"
-      >
+      {/* 2. Celestial Bodies (zero mousemove listener -> zero lag on cursor movement!) */}
+      <div className="absolute inset-0">
         {/* Morning Sun */}
-        <div
-          className={`absolute top-8 left-12 sm:left-16 transition-all duration-1000 ${
-            isMorning
-              ? 'translate-y-0 scale-100 opacity-100'
-              : '-translate-y-24 scale-75 opacity-0'
-          }`}
-        >
-          <div className="celestial-pulse h-24 w-24 sm:h-28 sm:w-28 rounded-full bg-gradient-to-br from-[#FFFDF0] via-[#FFE999] to-[#FFC857] shadow-[0_0_64px_22px_rgba(255,232,146,0.75)]" />
-        </div>
+        {isMorning && (
+          <div className="absolute top-8 left-12 sm:left-16">
+            <div className="celestial-pulse h-24 w-24 sm:h-28 sm:w-28 rounded-full bg-gradient-to-br from-[#FFFDF0] via-[#FFE999] to-[#FFC857] shadow-[0_0_64px_22px_rgba(255,232,146,0.75)]" />
+          </div>
+        )}
 
         {/* Golden Hour Sun */}
-        <div
-          className={`absolute top-24 left-8 sm:left-14 transition-all duration-1000 ${
-            isGolden
-              ? 'translate-y-0 scale-100 opacity-100'
-              : 'translate-y-28 scale-75 opacity-0'
-          }`}
-        >
-          <div className="celestial-pulse h-28 w-28 sm:h-36 sm:w-36 rounded-full bg-gradient-to-b from-[#FFF2B2] via-[#FFA748] to-[#E35736] shadow-[0_0_95px_36px_rgba(255,168,84,0.82)]" />
-        </div>
+        {isGolden && (
+          <div className="absolute top-24 left-8 sm:left-14">
+            <div className="celestial-pulse h-28 w-28 sm:h-36 sm:w-36 rounded-full bg-gradient-to-b from-[#FFF2B2] via-[#FFA748] to-[#E35736] shadow-[0_0_95px_36px_rgba(255,168,84,0.82)]" />
+          </div>
+        )}
 
         {/* Night Glowing Crescent Moon */}
-        <div
-          className={`absolute top-10 right-10 sm:right-20 transition-all duration-1000 ${
-            isEvening
-              ? 'translate-y-0 scale-100 opacity-100'
-              : '-translate-y-20 scale-75 opacity-0'
-          }`}
-        >
-          <svg
-            viewBox="0 0 110 110"
-            className="celestial-pulse h-24 w-24 sm:h-28 sm:w-28 drop-shadow-[0_0_34px_rgba(255,236,158,0.88)]"
-            aria-hidden="true"
-          >
-            <path
-              d="M68 14 A38 38 0 1 0 94 76 A30 30 0 1 1 68 14 Z"
-              fill="#FFF4C2"
-            />
-          </svg>
+        {isEvening && (
+          <div className="absolute top-10 right-10 sm:right-20">
+            <svg
+              viewBox="0 0 110 110"
+              className="celestial-pulse h-24 w-24 sm:h-28 sm:w-28"
+              aria-hidden="true"
+            >
+              <path
+                d="M68 14 A38 38 0 1 0 94 76 A30 30 0 1 1 68 14 Z"
+                fill="#FFF4C2"
+              />
+            </svg>
+          </div>
+        )}
+      </div>
+
+      {/* 3. Crisp Drifting Clouds (Morning & Sunset only) */}
+      {!isEvening && (
+        <div className="absolute inset-0 opacity-90">
+          <div
+            className="cloud-drift absolute top-12 -left-24 h-24 w-72 rounded-full"
+            style={{
+              background: isGolden
+                ? 'radial-gradient(ellipse 50% 50% at 50% 50%, rgba(255, 192, 134, 0.72) 0%, rgba(255, 192, 134, 0.28) 48%, transparent 74%)'
+                : 'radial-gradient(ellipse 50% 50% at 50% 50%, rgba(255, 255, 255, 0.88) 0%, rgba(255, 255, 255, 0.38) 48%, transparent 74%)',
+              animationDuration: '32s',
+            }}
+          />
+          <div
+            className="cloud-drift absolute top-24 -left-32 h-28 w-96 rounded-full"
+            style={{
+              background: isGolden
+                ? 'radial-gradient(ellipse 50% 50% at 50% 50%, rgba(242, 142, 126, 0.58) 0%, rgba(242, 142, 126, 0.22) 50%, transparent 75%)'
+                : 'radial-gradient(ellipse 50% 50% at 50% 50%, rgba(255, 248, 252, 0.82) 0%, rgba(255, 248, 252, 0.34) 50%, transparent 75%)',
+              animationDuration: '44s',
+              animationDelay: '-14s',
+            }}
+          />
         </div>
-      </div>
+      )}
 
-      {/* 3. Crisp Drifting Clouds (GPU-friendly radial gradients, zero blur filters) */}
-      <div
-        className={`absolute inset-0 transition-opacity duration-1000 ${
-          isEvening ? 'opacity-10' : 'opacity-90'
-        }`}
-      >
-        <div
-          className="cloud-drift absolute top-12 -left-24 h-24 w-72 rounded-full"
-          style={{
-            background: isGolden
-              ? 'radial-gradient(ellipse 50% 50% at 50% 50%, rgba(255, 192, 134, 0.72) 0%, rgba(255, 192, 134, 0.28) 48%, transparent 74%)'
-              : 'radial-gradient(ellipse 50% 50% at 50% 50%, rgba(255, 255, 255, 0.88) 0%, rgba(255, 255, 255, 0.38) 48%, transparent 74%)',
-            animationDuration: '32s',
-          }}
-        />
-        <div
-          className="cloud-drift absolute top-24 -left-32 h-28 w-96 rounded-full"
-          style={{
-            background: isGolden
-              ? 'radial-gradient(ellipse 50% 50% at 50% 50%, rgba(242, 142, 126, 0.58) 0%, rgba(242, 142, 126, 0.22) 50%, transparent 75%)'
-              : 'radial-gradient(ellipse 50% 50% at 50% 50%, rgba(255, 248, 252, 0.82) 0%, rgba(255, 248, 252, 0.34) 50%, transparent 75%)',
-            animationDuration: '44s',
-            animationDelay: '-14s',
-          }}
-        />
-      </div>
-
-      {/* 4. Night Starfield + Shooting Stars (compositor-friendly soft radial glow) */}
+      {/* 4. Night Starfield + Shooting Stars */}
       {isEvening && (
         <div className="absolute inset-0">
           {NIGHT_STARS.map(([left, top, size, delay], i) => (
@@ -259,16 +165,15 @@ export const AmbientRoomEffects: React.FC<AmbientRoomEffectsProps> = React.memo(
         </div>
       )}
 
-      {/* 5. Shimmering Diagonal Sunbeams */}
+      {/* 5. Soft Diagonal Sunbeams (static gradient, zero mousemove thrash) */}
       <div
-        ref={sunbeamRef}
-        className="ray-shimmer absolute -inset-12 will-change-transform transition-all duration-1000"
+        className="absolute inset-0"
         style={{
           background: isEvening
-            ? 'radial-gradient(circle 520px at 50% 14%, rgba(255, 206, 118, 0.22) 0%, transparent 72%)'
+            ? 'radial-gradient(circle 520px at 50% 14%, rgba(255, 206, 118, 0.2) 0%, transparent 72%)'
             : isGolden
-              ? 'linear-gradient(112deg, rgba(255, 224, 134, 0.58) 0%, rgba(255, 162, 82, 0.28) 22%, transparent 36%, rgba(255, 208, 122, 0.4) 52%, transparent 68%)'
-              : 'linear-gradient(118deg, rgba(255, 254, 232, 0.55) 0%, rgba(255, 250, 214, 0.22) 20%, transparent 34%, rgba(255, 255, 246, 0.36) 48%, transparent 64%)',
+              ? 'linear-gradient(112deg, rgba(255, 224, 134, 0.5) 0%, rgba(255, 162, 82, 0.22) 22%, transparent 36%, rgba(255, 208, 122, 0.34) 52%, transparent 68%)'
+              : 'linear-gradient(118deg, rgba(255, 254, 232, 0.48) 0%, rgba(255, 250, 214, 0.18) 20%, transparent 34%, rgba(255, 255, 246, 0.3) 48%, transparent 64%)',
         }}
       />
 
@@ -314,108 +219,177 @@ export const AmbientRoomEffects: React.FC<AmbientRoomEffectsProps> = React.memo(
 });
 
 /**
- * Foreground living particles floating AROUND the bookcases (z-20, pointer-events-none):
- * - Morning: Crisp notched pink Sakura Cherry Blossom petals falling & tumbling
- * - Afternoon: Detailed vibrant orange & crimson Autumn Maple Leaves drifting down
- * - Evening: Bright pulsing golden-lime Fireflies (Đom đóm) weaving across the night room
+ * Ultra-lightweight Single-Canvas Foreground Particle Layer (z-20, pointer-events-none):
+ * Renders 100% of Sakura petals (morning), Maple leaves (golden), and Fireflies (evening)
+ * on ONE single 2D canvas layer instead of 18+ overlapping DOM/SVG compositor layers -> zero hover/mouse lag!
  */
 export const AmbientForegroundParticles: React.FC<{ mood: RoomMood }> = React.memo(({
   mood,
 }) => {
-  if (mood === 'morning') {
-    return (
-      <div className="pointer-events-none fixed inset-0 z-20 overflow-hidden">
-        {SAKURA_PETALS.map((p, idx) => (
-          <svg
-            key={idx}
-            viewBox="0 0 24 24"
-            className="sakura-fall will-change-transform absolute -top-8"
-            style={{
-              left: p.left,
-              width: `${p.size}px`,
-              height: `${p.size}px`,
-              animationDelay: p.delay,
-              animationDuration: p.dur,
-            }}
-            aria-hidden="true"
-          >
-            {/* Authentic notched Sakura cherry-blossom petal shape */}
-            <path
-              d="M12 22 C6 17 3 11 5 5 C6.5 2 9.5 2 11.2 4.5 L12 6.2 L12.8 4.5 C14.5 2 17.5 2 19 5 C21 11 18 17 12 22 Z"
-              fill={p.color}
-            />
-            <path
-              d="M12 20 C9 15 8 10 9.5 6"
-              fill="none"
-              stroke="#FFE4EC"
-              strokeWidth="1"
-              opacity="0.65"
-            />
-          </svg>
-        ))}
-      </div>
-    );
-  }
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
-  if (mood === 'golden') {
-    return (
-      <div className="pointer-events-none fixed inset-0 z-20 overflow-hidden">
-        {MAPLE_LEAVES.map((leaf, idx) => (
-          <svg
-            key={idx}
-            viewBox="0 0 36 36"
-            className="maple-fall will-change-transform absolute -top-10"
-            style={{
-              left: leaf.left,
-              width: `${leaf.size}px`,
-              height: `${leaf.size}px`,
-              animationDelay: leaf.delay,
-              animationDuration: leaf.dur,
-            }}
-            aria-hidden="true"
-          >
-            {/* Detailed 5-lobed Autumn Maple Leaf */}
-            <path
-              d="M18 3 L21 12 L29 9 L24 16 L33 19 L24 23 L26 29 L19 25 L18 34 L17 25 L10 29 L12 23 L3 19 L12 16 L7 9 L15 12 Z"
-              fill={leaf.color}
-            />
-            <path
-              d="M18 8 V26 M18 17 L11 14 M18 17 L25 14 M18 21 L12 22 M18 21 L24 22"
-              stroke="#FFE0A6"
-              strokeWidth="0.9"
-              opacity="0.55"
-            />
-          </svg>
-        ))}
-      </div>
-    );
-  }
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
 
-  // Evening: Vivid pulsing Golden Fireflies (Đom đóm) using GPU-friendly radial gradients
+    let width = window.innerWidth;
+    let height = window.innerHeight;
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+
+    const resize = () => {
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+    resize();
+
+    let resizeTimer = 0;
+    const onResize = () => {
+      window.clearTimeout(resizeTimer);
+      resizeTimer = window.setTimeout(resize, 160);
+    };
+    window.addEventListener('resize', onResize);
+
+    const sakuraColors = ['#F47EA1', '#FA9CB8', '#EA628C', '#F78FAE', '#FDB4C9'];
+    const mapleColors = ['#D9381E', '#F06C1F', '#C42323', '#F59326', '#E04D1C'];
+
+    const count = mood === 'evening' ? 16 : 14;
+    const particles = Array.from({ length: count }, (_, i) => ({
+      x: (i / count + Math.random() * 0.08) * width,
+      y: Math.random() * height,
+      size:
+        mood === 'golden'
+          ? 11 + Math.random() * 6
+          : mood === 'morning'
+            ? 7 + Math.random() * 4.5
+            : 4 + Math.random() * 3,
+      vy: mood === 'evening' ? -0.18 - Math.random() * 0.25 : 0.45 + Math.random() * 0.55,
+      vx: (Math.random() - 0.5) * 0.45,
+      phase: Math.random() * Math.PI * 2,
+      phaseSpeed: 0.012 + Math.random() * 0.018,
+      rot: Math.random() * Math.PI * 2,
+      rotSpeed: (Math.random() - 0.5) * 0.025,
+      color:
+        mood === 'morning'
+          ? sakuraColors[i % sakuraColors.length]
+          : mood === 'golden'
+            ? mapleColors[i % mapleColors.length]
+            : i % 2 === 0
+              ? '#FFE97F'
+              : '#D4FF73',
+    }));
+
+    let rafId = 0;
+    let lastTime = performance.now();
+
+    const drawSakura = (size: number, color: string) => {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(0, size);
+      ctx.bezierCurveTo(-size * 0.7, size * 0.4, -size * 0.85, -size * 0.4, -size * 0.35, -size * 0.85);
+      ctx.lineTo(0, -size * 0.4);
+      ctx.lineTo(size * 0.35, -size * 0.85);
+      ctx.bezierCurveTo(size * 0.85, -size * 0.4, size * 0.7, size * 0.4, 0, size);
+      ctx.closePath();
+      ctx.fill();
+    };
+
+    const drawMaple = (size: number, color: string) => {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(0, -size);
+      ctx.lineTo(size * 0.22, -size * 0.35);
+      ctx.lineTo(size * 0.85, -size * 0.52);
+      ctx.lineTo(size * 0.46, -size * 0.05);
+      ctx.lineTo(size * 0.95, size * 0.18);
+      ctx.lineTo(size * 0.38, size * 0.42);
+      ctx.lineTo(size * 0.52, size * 0.82);
+      ctx.lineTo(0, size * 0.52);
+      ctx.lineTo(-size * 0.52, size * 0.82);
+      ctx.lineTo(-size * 0.38, size * 0.42);
+      ctx.lineTo(-size * 0.95, size * 0.18);
+      ctx.lineTo(-size * 0.46, -size * 0.05);
+      ctx.lineTo(-size * 0.85, -size * 0.52);
+      ctx.lineTo(-size * 0.22, -size * 0.35);
+      ctx.closePath();
+      ctx.fill();
+    };
+
+    const tick = (now: number) => {
+      rafId = window.requestAnimationFrame(tick);
+      if (document.hidden) {
+        lastTime = now;
+        return;
+      }
+      const dt = Math.min(34, now - lastTime) / 16.67;
+      lastTime = now;
+
+      ctx.clearRect(0, 0, width, height);
+
+      for (const p of particles) {
+        p.phase += p.phaseSpeed * dt;
+
+        if (mood === 'evening') {
+          p.x += (Math.cos(p.phase) * 0.55 + p.vx) * dt;
+          p.y += (Math.sin(p.phase * 0.8) * 0.4 + p.vy) * dt;
+          if (p.y < -20) p.y = height + 20;
+          if (p.x < -20) p.x = width + 20;
+          if (p.x > width + 20) p.x = -20;
+
+          const glow = 0.22 + 0.78 * (0.5 + 0.5 * Math.sin(p.phase * 1.6));
+          const r = p.size * 3.2;
+          const grad = ctx.createRadialGradient(p.x, p.y, 0.5, p.x, p.y, r);
+          grad.addColorStop(0, `rgba(255, 252, 224, ${glow})`);
+          grad.addColorStop(0.32, p.color === '#FFE97F' ? `rgba(255, 228, 122, ${glow * 0.78})` : `rgba(210, 255, 112, ${glow * 0.75})`);
+          grad.addColorStop(1, 'rgba(255, 220, 90, 0)');
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          p.x += (Math.sin(p.phase) * 0.65 + p.vx) * dt;
+          p.y += p.vy * dt;
+          p.rot += p.rotSpeed * dt;
+          if (p.y > height + 24) {
+            p.y = -24;
+            p.x = Math.random() * width;
+          }
+          if (p.x < -30) p.x = width + 30;
+          if (p.x > width + 30) p.x = -30;
+
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot);
+          ctx.globalAlpha = 0.88;
+          if (mood === 'morning') {
+            drawSakura(p.size, p.color);
+          } else {
+            drawMaple(p.size, p.color);
+          }
+          ctx.restore();
+        }
+      }
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.removeEventListener('resize', onResize);
+      window.clearTimeout(resizeTimer);
+    };
+  }, [mood]);
+
   return (
-    <div className="pointer-events-none fixed inset-0 z-20 overflow-hidden">
-      {NIGHT_FIREFLIES.map((f, idx) => {
-        const outerSize = Math.round(f.size * 4.2);
-        return (
-          <span
-            key={idx}
-            className="firefly-glow will-change-transform absolute rounded-full"
-            style={{
-              left: f.left,
-              top: f.top,
-              width: `${outerSize}px`,
-              height: `${outerSize}px`,
-              background:
-                idx % 2 === 0
-                  ? 'radial-gradient(circle, #FFFCE0 0%, #FFE47A 26%, rgba(255, 210, 80, 0.35) 55%, transparent 72%)'
-                  : 'radial-gradient(circle, #F4FFD1 0%, #D2FF70 26%, rgba(182, 245, 76, 0.32) 55%, transparent 72%)',
-              animationDelay: f.delay,
-              animationDuration: f.dur,
-            }}
-          />
-        );
-      })}
-    </div>
+    <canvas
+      ref={canvasRef}
+      className="pointer-events-none fixed inset-0 z-20 h-full w-full"
+      aria-hidden="true"
+    />
   );
 });
 

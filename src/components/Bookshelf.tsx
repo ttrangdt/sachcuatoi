@@ -226,17 +226,17 @@ const StandingBookcaseFrame: React.FC<{
 
   return (
     <div
-      className={`${frameClass} relative flex h-[97%] w-full max-w-[820px] flex-col rounded-t-[6px] transition-all duration-700`}
+      className={`${frameClass} relative flex h-[97%] w-full max-w-[820px] flex-col rounded-t-[6px]`}
     >
       <div
-        className={`${corniceClass} -mx-2.5 sm:-mx-3.5 h-5 sm:h-6 shrink-0 rounded-t-[5px] transition-all duration-700`}
+        className={`${corniceClass} -mx-2.5 sm:-mx-3.5 h-5 sm:h-6 shrink-0 rounded-t-[5px]`}
       />
       {/* Note: overflow-visible so expanded 3D book covers NEVER get sliced off! */}
       <div className="relative flex flex-1 min-h-0 flex-col overflow-visible">
         {children}
       </div>
       <div
-        className={`${corniceClass} -mx-1.5 h-4 sm:h-5 shrink-0 transition-all duration-700`}
+        className={`${corniceClass} -mx-1.5 h-4 sm:h-5 shrink-0`}
       />
     </div>
   );
@@ -268,7 +268,7 @@ const ShelfTierBay: React.FC<{
   return (
     <div className="relative flex flex-1 min-h-0 flex-col">
       <div
-        className={`${bayClass} relative flex flex-1 min-h-0 items-end justify-start px-5 sm:px-8 pt-2 pb-0 transition-all duration-700`}
+        className={`${bayClass} relative flex flex-1 min-h-0 items-end justify-start px-5 sm:px-8 pt-2 pb-0`}
       >
         <div className="shelf-inner-cheek-left pointer-events-none absolute inset-y-0 left-0 w-4 sm:w-5" />
         <div className="shelf-inner-cheek-right pointer-events-none absolute inset-y-0 right-0 w-4 sm:w-5" />
@@ -279,8 +279,8 @@ const ShelfTierBay: React.FC<{
           {children}
         </div>
       </div>
-      <div className={`${topSurfaceClass} relative z-10 h-[7px] w-full shrink-0 transition-all duration-700`} />
-      <div className={`${frontEdgeClass} relative z-10 h-[14px] sm:h-[16px] w-full shrink-0 transition-all duration-700`} />
+      <div className={`${topSurfaceClass} relative z-10 h-[7px] w-full shrink-0`} />
+      <div className={`${frontEdgeClass} relative z-10 h-[14px] sm:h-[16px] w-full shrink-0`} />
     </div>
   );
 };

@@ -276,19 +276,14 @@
   animation: coverRevealPop 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
-/* Crisp 3D Book Spine Hover (clean matte finish, no diagonal glare) */
+/* Crisp 3D Book Spine Hover (transform-only GPU compositor transition, zero repaint!) */
 .spine-book-btn {
-  transition:
-    transform 0.32s cubic-bezier(0.22, 1.18, 0.36, 1),
-    box-shadow 0.32s ease;
+  transition: transform 0.24s cubic-bezier(0.22, 1.18, 0.36, 1);
 }
 
 .spine-book-btn:hover {
-  transform: translateY(-16px) scale(1.05);
+  transform: translate3d(0, -14px, 0) scale(1.04);
   z-index: 30;
-  box-shadow:
-    0 20px 30px -6px rgba(14, 8, 4, 0.65),
-    0 0 18px rgba(246, 214, 134, 0.42);
 }
 
 /* =========================================================
