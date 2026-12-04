@@ -153,7 +153,7 @@ const InlineFlipBook: React.FC<{
               onOpenReader(book);
             }
           }}
-          className={`animate-cover-reveal group/cover cursor-pointer absolute bottom-0 ${coverPositionClass} z-50 flex h-[112%] min-h-[210px] w-[166px] sm:w-[178px] -translate-y-2 text-left transition-transform duration-300 hover:scale-[1.03] focus:outline-none`}
+          className={`animate-cover-reveal group/cover cursor-pointer absolute bottom-0 ${coverPositionClass} z-50 flex h-[98%] max-h-full w-[154px] sm:w-[168px] text-left transition-transform duration-300 hover:scale-[1.03] focus:outline-none`}
         >
           <div
             className="relative z-10 h-full flex-1 overflow-hidden rounded-l-[3px] rounded-r-[5px] shadow-[0_22px_44px_-6px_rgba(0,0,0,0.85),0_0_24px_rgba(244,211,106,0.35)] ring-2 ring-[#F4D36A]/80"
@@ -298,8 +298,9 @@ const StandingBookcaseFrame: React.FC<{
 
 const ShelfTierBay: React.FC<{
   mood: RoomMood;
+  hasExpanded?: boolean;
   children: React.ReactNode;
-}> = ({ mood, children }) => {
+}> = ({ mood, hasExpanded = false, children }) => {
   const bayClass =
     mood === 'evening'
       ? 'shelf-bay-night'
@@ -320,7 +321,7 @@ const ShelfTierBay: React.FC<{
         : 'wood-plank-morning';
 
   return (
-    <div className="relative flex flex-1 min-h-0 flex-col">
+    <div className={`relative flex flex-1 min-h-0 flex-col ${hasExpanded ? 'z-30' : 'z-10'}`}>
       <div
         className={`${bayClass} relative flex flex-1 min-h-0 items-end justify-start px-5 sm:px-8 pt-2 pb-0`}
       >
@@ -649,8 +650,19 @@ export const Bookshelf: React.FC<BookshelfProps> = React.memo(({
               <StandingBookcaseFrame mood={roomMood}>
                 {tiers.map((tierUnits, tierIdx) => {
                   const totalUnits = tierUnits.length;
+                  const tierHasExpanded =
+                    expandedBookKey !== null &&
+                    tierUnits.some((u) =>
+                      u.type === 'series'
+                        ? u.books.some((b) => `cab${cIdx}-${b.id}` === expandedBookKey)
+                        : `cab${cIdx}-${u.book.id}` === expandedBookKey
+                    );
                   return (
-                    <ShelfTierBay key={tierIdx} mood={roomMood}>
+                    <ShelfTierBay
+                      key={tierIdx}
+                      mood={roomMood}
+                      hasExpanded={tierHasExpanded}
+                    >
                       {tierUnits.map((unit, uIdx) => {
                         const alignPopup: 'left' | 'center' | 'right' =
                           uIdx === 0
