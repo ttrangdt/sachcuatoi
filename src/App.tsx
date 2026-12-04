@@ -1,13 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, Feather, Plus, X } from 'lucide-react';
+import { BookOpen, Feather, Plus, Search, X } from 'lucide-react';
 import { DEFAULT_BOOKS } from './data/defaultBooks';
 import { BookItem, BookProgress, PaperTheme } from './types/book';
 import {
   deleteCustomPdfBlob,
+  exportLibraryBackup,
   getOrCreateProgress,
   loadAllProgress,
   loadCustomBooks,
   loadPrefs,
+  parseLibraryBackup,
   saveAllProgress,
   saveCustomBooks,
   saveCustomPdfBlob,
@@ -17,6 +19,7 @@ import { loadPdfDocument } from './utils/pdfEngine';
 import { Bookshelf } from './components/Bookshelf';
 import { BookReader } from './components/BookReader';
 import { FinishedArchive } from './components/FinishedArchive';
+import { LibrarySearchModal } from './components/LibrarySearchModal';
 import {
   AmbientForegroundParticles,
   AmbientRoomEffects,
@@ -45,6 +48,11 @@ export default function App() {
   // Automatically initialized from local time of day!
   const [roomMood, setRoomMood] = useState<RoomMood>(() => getLocalTimeMood());
   const [showJournal, setShowJournal] = useState(false);
+  const [showSearch, setShowSearch] = useState(false);
+  const [focusBookRequest, setFocusBookRequest] = useState<{
+    bookId: string;
+    nonce: number;
+  } | null>(null);
 
   const [activeBook, setActiveBook] = useState<{
     book: BookItem;
@@ -89,8 +97,61 @@ export default function App() {
 
   const handleStartReading = useCallback((book: BookItem, startPage?: number) => {
     setShowJournal(false);
+    setShowSearch(false);
     setActiveBook({ book, startPage });
   }, []);
+
+  const handleLocateOnShelf = useCallback((bookId: string) => {
+    setShowJournal(false);
+    setShowSearch(false);
+    setFocusBookRequest({ bookId, nonce: Date.now() });
+  }, []);
+
+  const handleToggleFavorite = useCallback((book: BookItem) => {
+    setProgressMap((prevMap) => {
+      const current = getOrCreateProgress(prevMap, book);
+      return {
+        ...prevMap,
+        [book.id]: {
+          ...current,
+          isFavorite: !current.isFavorite,
+        },
+      };
+    });
+  }, []);
+
+  const handleExportBackup = useCallback(() => {
+    const json = exportLibraryBackup(progressMap, prefs);
+    const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `sachcuatoi-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }, [progressMap, prefs]);
+
+  const handleImportBackup = useCallback((rawText: string): boolean => {
+    const parsed = parseLibraryBackup(rawText);
+    if (!parsed) return false;
+    setProgressMap(parsed.progressMap);
+    setPrefs(parsed.prefs);
+    return true;
+  }, []);
+
+  // Global Ctrl+K shortcut on bookshelf to open Library Search
+  useEffect(() => {
+    if (activeBook) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setShowSearch((s) => !s);
+        setShowJournal(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [activeBook]);
 
   const handleAddBookClick = useCallback(() => {
     fileInputRef.current?.click();
@@ -151,6 +212,19 @@ export default function App() {
     [allBooks, progressMap]
   );
 
+  // Most recently read unfinished book for 1-click "Đọc tiếp" dock
+  const lastReadingEntry = useMemo(() => {
+    let best: { book: BookItem; progress: BookProgress } | null = null;
+    for (const book of allBooks) {
+      const p = progressMap[book.id];
+      if (!p || p.isFinished || !p.lastReadAt) continue;
+      if (!best || (p.lastReadAt || 0) > (best.progress.lastReadAt || 0)) {
+        best = { book, progress: p };
+      }
+    }
+    return best;
+  }, [allBooks, progressMap]);
+
   const isEvening = roomMood === 'evening';
 
   return (
@@ -176,6 +250,23 @@ export default function App() {
             onChange={handleUploadPdf}
             className="hidden"
           />
+          <button
+            type="button"
+            onClick={() => {
+              setShowSearch(true);
+              setShowJournal(false);
+            }}
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-2 text-xs font-medium shadow-md backdrop-blur-md transition hover:scale-105 ${
+              isEvening
+                ? 'border-[#E5C16C]/35 bg-[#241A13]/85 text-[#F6E2B3]'
+                : 'border-[#C9B79B] bg-[#FAF6EE]/88 text-[#463222]'
+            }`}
+            title="Tìm kiếm & lọc sách trên kệ (Ctrl+K)"
+          >
+            <Search className="h-3.5 w-3.5 text-[#C48B3B]" />
+            <span className="hidden sm:inline font-serif">Tìm sách</span>
+          </button>
+
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
@@ -223,11 +314,41 @@ export default function App() {
           books={allBooks}
           progressMap={progressMap}
           roomMood={roomMood}
+          focusBookRequest={focusBookRequest}
           onOpenBook={handleStartReading}
+          onToggleFavorite={handleToggleFavorite}
           onDeleteCustomBook={handleDeleteCustomBook}
           onAddBookClick={handleAddBookClick}
         />
       </main>
+
+      {/* Cozy 1-Click "Đọc tiếp" Mini-Dock at bottom-left when a book is in progress */}
+      {!activeBook && lastReadingEntry && (
+        <button
+          type="button"
+          onClick={() =>
+            handleStartReading(
+              lastReadingEntry.book,
+              lastReadingEntry.progress.bookmarkedPage ||
+                lastReadingEntry.progress.currentPage
+            )
+          }
+          className={`fixed bottom-8 sm:bottom-10 left-3 sm:left-5 z-30 hidden sm:inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs shadow-lg backdrop-blur-md transition hover:scale-[1.03] ${
+            isEvening
+              ? 'border-[#E5C16C]/35 bg-[#221711]/88 text-[#F7E5BC]'
+              : 'border-[#C9B79B] bg-[#FAF5EA]/90 text-[#3B281B]'
+          }`}
+          title={`Tiếp tục đọc ${lastReadingEntry.book.title}`}
+        >
+          <BookOpen className="h-3.5 w-3.5 shrink-0 text-[#C48B3B]" />
+          <span className="max-w-[180px] truncate font-medium">
+            Đọc tiếp: {lastReadingEntry.book.title}
+          </span>
+          <span className="rounded-full bg-[#C48B3B]/20 px-1.5 py-0.5 font-mono text-[10px]">
+            tr. {lastReadingEntry.progress.currentPage}
+          </span>
+        </button>
+      )}
 
       {/* Cozy Library Wooden Baseboard & Floor */}
       <div
@@ -265,8 +386,14 @@ export default function App() {
             </div>
             <div className="flex-1 overflow-y-auto p-5">
               <FinishedArchive
-                books={finishedBooks}
+                allBooks={allBooks}
+                finishedBooks={finishedBooks}
                 progressMap={progressMap}
+                yearlyGoal={prefs.yearlyGoal || 12}
+                onChangeYearlyGoal={(yearlyGoal) =>
+                  setPrefs((p) => ({ ...p, yearlyGoal }))
+                }
+                onOpenBook={handleStartReading}
                 onReadAgain={(book) => handleStartReading(book, 1)}
                 onUnmarkFinished={(bookId) => {
                   const target = allBooks.find((b) => b.id === bookId);
@@ -277,10 +404,36 @@ export default function App() {
                     finishedAt: null,
                   }));
                 }}
+                onUpdateBookMeta={(book, patch) => {
+                  updateBookProgress(book, (prev) => ({
+                    ...prev,
+                    ...patch,
+                  }));
+                }}
+                onDeleteQuote={(book, quoteId) => {
+                  updateBookProgress(book, (prev) => ({
+                    ...prev,
+                    quotes: (prev.quotes || []).filter((q) => q.id !== quoteId),
+                  }));
+                }}
+                onExportBackup={handleExportBackup}
+                onImportBackup={handleImportBackup}
               />
             </div>
           </div>
         </div>
+      )}
+
+      {/* Library Search, Filter & Jump Palette (Ctrl+K) */}
+      {showSearch && !activeBook && (
+        <LibrarySearchModal
+          books={allBooks}
+          progressMap={progressMap}
+          onClose={() => setShowSearch(false)}
+          onLocateOnShelf={handleLocateOnShelf}
+          onOpenBook={handleStartReading}
+          onToggleFavorite={handleToggleFavorite}
+        />
       )}
 
       {/* Full Realistic Reflow Book Reader */}
@@ -290,11 +443,15 @@ export default function App() {
           progress={getOrCreateProgress(progressMap, activeBook.book)}
           paperTheme={prefs.paperTheme}
           fontSize={prefs.fontSize}
+          pageTurnSound={Boolean(prefs.pageTurnSound)}
           onChangeFontSize={(fontSize) =>
             setPrefs((p) => ({ ...p, fontSize }))
           }
           onChangePaperTheme={(paperTheme: PaperTheme) =>
             setPrefs((p) => ({ ...p, paperTheme }))
+          }
+          onTogglePageTurnSound={() =>
+            setPrefs((p) => ({ ...p, pageTurnSound: !p.pageTurnSound }))
           }
           onUpdateProgress={(updater) =>
             updateBookProgress(activeBook.book, updater)

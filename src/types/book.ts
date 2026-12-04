@@ -58,6 +58,14 @@ export interface BookItem {
   cabinetIndex?: 0 | 1 | 2;
 }
 
+export interface QuoteEntry {
+  id: string;
+  page: number;
+  text: string;
+  note?: string;
+  createdAt: number;
+}
+
 export interface BookProgress {
   bookId: string;
   currentPage: number;
@@ -69,7 +77,14 @@ export interface BookProgress {
   isFinished: boolean;
   finishedAt: number | null;
   totalPages: number;
+  isFavorite?: boolean;
+  rating?: number; // 1 to 5 stars
+  review?: string;
+  quotes?: QuoteEntry[];
+  readingSeconds?: number;
 }
+
+export type AmbientSoundType = 'off' | 'rain' | 'fireplace' | 'night-wind';
 
 export type ShelfViewMode = 'cover' | 'spine';
 export type LibraryTab = 'all' | 'reading' | 'finished';

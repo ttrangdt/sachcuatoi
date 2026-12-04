@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, CheckCircle2, Plus, Trash2 } from 'lucide-react';
+import { BookOpen, CheckCircle2, Heart, Plus, Trash2 } from 'lucide-react';
 import { BookItem, BookProgress, BookSeriesInfo } from '../types/book';
 import { getBookCoverUrl } from '../utils/pdfEngine';
 import { AchillesCoverArt, AchillesSprayedEdge } from './AchillesArtwork';
@@ -13,7 +13,9 @@ interface BookshelfProps {
   books: BookItem[];
   progressMap: Record<string, BookProgress>;
   roomMood: RoomMood;
+  focusBookRequest?: { bookId: string; nonce: number } | null;
   onOpenBook: (book: BookItem, startPage?: number) => void;
+  onToggleFavorite?: (book: BookItem) => void;
   onDeleteCustomBook?: (bookId: string) => void;
   onAddBookClick?: () => void;
 }
@@ -33,6 +35,7 @@ const InlineFlipBook: React.FC<{
   inSeriesBox?: boolean;
   onToggleExpand: (key: string) => void;
   onOpenReader: (book: BookItem) => void;
+  onToggleFavorite?: (book: BookItem) => void;
   onDelete?: (bookId: string) => void;
 }> = React.memo(({
   bookKey,
@@ -44,6 +47,7 @@ const InlineFlipBook: React.FC<{
   inSeriesBox = false,
   onToggleExpand,
   onOpenReader,
+  onToggleFavorite,
   onDelete,
 }) => {
   const [coverUrl, setCoverUrl] = useState<string | null>(
@@ -127,19 +131,53 @@ const InlineFlipBook: React.FC<{
             <CheckCircle2 className="h-3 w-3" />
           </span>
         )}
+        {progress?.isFavorite && !progress?.isFinished && (
+          <span
+            className="absolute top-1 right-1 z-20 rounded-full bg-[#A82A42] p-0.5 text-white shadow"
+            title="Sách yêu thích"
+          >
+            <Heart className="h-2.5 w-2.5 fill-current" />
+          </span>
+        )}
       </button>
 
       {/* UNCLIPPED IN-PLACE 3D FRONT COVER REVEAL FLOATING CLEANLY IN FRONT OF ITS SLOT */}
       {isExpanded && (
-        <button
-          type="button"
+        <div
           onClick={() => onOpenReader(book)}
-          className={`animate-cover-reveal group/cover absolute bottom-0 ${coverPositionClass} z-50 flex h-[112%] min-h-[210px] w-[166px] sm:w-[178px] -translate-y-2 text-left transition-transform duration-300 hover:scale-[1.03] focus:outline-none`}
+          role="button"
+          tabIndex={0}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              onOpenReader(book);
+            }
+          }}
+          className={`animate-cover-reveal group/cover cursor-pointer absolute bottom-0 ${coverPositionClass} z-50 flex h-[112%] min-h-[210px] w-[166px] sm:w-[178px] -translate-y-2 text-left transition-transform duration-300 hover:scale-[1.03] focus:outline-none`}
         >
           <div
             className="relative z-10 h-full flex-1 overflow-hidden rounded-l-[3px] rounded-r-[5px] shadow-[0_22px_44px_-6px_rgba(0,0,0,0.85),0_0_24px_rgba(244,211,106,0.35)] ring-2 ring-[#F4D36A]/80"
             style={{ backgroundColor: book.spineColor }}
           >
+            {onToggleFavorite && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onToggleFavorite(book);
+                }}
+                className={`absolute top-2 right-2 z-30 flex h-7 w-7 items-center justify-center rounded-full border shadow-md transition hover:scale-110 ${
+                  progress?.isFavorite
+                    ? 'border-[#F8B4C0] bg-[#B32944] text-white'
+                    : 'border-white/30 bg-black/55 text-white/85 hover:bg-[#B32944]'
+                }`}
+                title={progress?.isFavorite ? 'Bỏ yêu thích' : 'Thêm vào yêu thích'}
+              >
+                <Heart
+                  className={`h-3.5 w-3.5 ${progress?.isFavorite ? 'fill-current' : ''}`}
+                />
+              </button>
+            )}
             <div
               className="pointer-events-none absolute inset-y-0 left-0 z-20 w-3"
               style={{
@@ -176,10 +214,26 @@ const InlineFlipBook: React.FC<{
               </div>
             )}
 
-            <div className="absolute inset-x-2 bottom-2.5 z-30 flex justify-center">
+            <div className="absolute inset-x-2 bottom-2.5 z-30 flex flex-col items-center gap-1">
+              {progress && progress.currentPage > 1 && !progress.isFinished && (
+                <span className="rounded-full bg-black/75 px-2.5 py-0.5 font-mono text-[9.5px] text-[#F4D36A] shadow">
+                  Đang đọc ·{' '}
+                  {Math.min(
+                    99,
+                    Math.round(
+                      (progress.currentPage /
+                        Math.max(1, progress.totalPages || book.totalPages)) *
+                        100
+                    )
+                  )}
+                  %
+                </span>
+              )}
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[#1C120D]/92 px-3 py-1 text-[11px] font-semibold text-[#F8E2A6] shadow-lg ring-1 ring-[#F4D36A]/65 transition group-hover/cover:bg-[#8E2C2C] group-hover/cover:text-white">
                 <BookOpen className="h-3.5 w-3.5" />
-                Đọc sách
+                {progress && progress.currentPage > 1 && !progress.isFinished
+                  ? 'Đọc tiếp'
+                  : 'Đọc sách'}
               </span>
             </div>
           </div>
@@ -200,7 +254,7 @@ const InlineFlipBook: React.FC<{
               />
             )}
           </div>
-        </button>
+        </div>
       )}
     </div>
   );
@@ -377,7 +431,9 @@ export const Bookshelf: React.FC<BookshelfProps> = React.memo(({
   books,
   progressMap,
   roomMood,
+  focusBookRequest,
   onOpenBook,
+  onToggleFavorite,
   onDeleteCustomBook,
   onAddBookClick,
 }) => {
@@ -482,6 +538,18 @@ export const Bookshelf: React.FC<BookshelfProps> = React.memo(({
     });
     return list;
   }, [packedCabinets]);
+
+  // Jump smoothly to a specific book when requested from Library Search / Random Picker
+  useEffect(() => {
+    if (!focusBookRequest) return;
+    const match = orderedShelfBooks.find(
+      (item) => item.book.id === focusBookRequest.bookId
+    );
+    if (match) {
+      setActiveCabinet(match.cabinet);
+      setExpandedBookKey(match.key);
+    }
+  }, [focusBookRequest, orderedShelfBooks]);
 
   // Keyboard navigation when a book cover is expanded: Left/Right to browse prev/next book, Enter to read, Esc to close
   useEffect(() => {
@@ -636,6 +704,7 @@ export const Bookshelf: React.FC<BookshelfProps> = React.memo(({
                                       inSeriesBox
                                       onToggleExpand={handleToggleExpand}
                                       onOpenReader={handleOpenReader}
+                                      onToggleFavorite={onToggleFavorite}
                                     />
                                   );
                                 })}
@@ -661,6 +730,7 @@ export const Bookshelf: React.FC<BookshelfProps> = React.memo(({
                             alignPopup={alignPopup}
                             onToggleExpand={handleToggleExpand}
                             onOpenReader={handleOpenReader}
+                            onToggleFavorite={onToggleFavorite}
                             onDelete={
                               book.isCustom && onDeleteCustomBook
                                 ? handleDeleteBook
@@ -696,6 +766,58 @@ export const Bookshelf: React.FC<BookshelfProps> = React.memo(({
                 })}
               </StandingBookcaseFrame>
             </section>
+          );
+        })}
+      </div>
+
+      {/* Subtle 3-Cabinet Quick Switcher Pills at bottom-center */}
+      <div
+        className="pointer-events-auto absolute bottom-2 left-1/2 z-30 flex -translate-x-1/2 items-center gap-1.5 rounded-full border px-2 py-1 shadow-md backdrop-blur-md"
+        style={{
+          borderColor:
+            roomMood === 'evening'
+              ? 'rgba(229, 193, 108, 0.28)'
+              : 'rgba(138, 107, 74, 0.35)',
+          backgroundColor:
+            roomMood === 'evening'
+              ? 'rgba(24, 17, 13, 0.78)'
+              : 'rgba(250, 244, 232, 0.82)',
+        }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        {([0, 1, 2] as const).map((cIdx) => {
+          const isCurrent = activeCabinet === cIdx;
+          const count = packedCabinets[cIdx].reduce(
+            (sum, tier) =>
+              sum +
+              tier.reduce(
+                (s, u) => s + (u.type === 'series' ? u.books.length : 1),
+                0
+              ),
+            0
+          );
+          return (
+            <button
+              key={cIdx}
+              type="button"
+              onClick={() => {
+                setActiveCabinet(cIdx);
+                setExpandedBookKey(null);
+              }}
+              className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium transition ${
+                isCurrent
+                  ? roomMood === 'evening'
+                    ? 'bg-[#C49245] text-[#1A110C] shadow-xs'
+                    : 'bg-[#4A301F] text-[#FAF2E4] shadow-xs'
+                  : roomMood === 'evening'
+                    ? 'text-[#D8C4A0]/80 hover:text-white'
+                    : 'text-[#5C4430]/80 hover:text-[#2A1B10]'
+              }`}
+              title={`Chuyển tới Tủ ${cIdx + 1} (${count} cuốn)`}
+            >
+              Tủ {cIdx + 1}
+              <span className="ml-1 opacity-70 text-[10px]">({count})</span>
+            </button>
           );
         })}
       </div>

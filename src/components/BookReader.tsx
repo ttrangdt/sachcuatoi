@@ -7,22 +7,33 @@ import {
   ChevronLeft,
   ChevronRight,
   List,
+  Maximize2,
+  Minimize2,
   Minus,
   Moon,
   Plus,
+  Quote,
+  Search,
   Sparkles,
   Sun,
   Trash2,
+  Volume2,
+  VolumeX,
   X,
   BookOpen,
 } from 'lucide-react';
 import {
+  AmbientSoundType,
   BookItem,
   BookProgress,
   BookTextData,
   BookmarkStyleId,
   PaperTheme,
 } from '../types/book';
+import {
+  AMBIENT_SOUND_LABELS,
+  ambientAudio,
+} from '../utils/ambientAudio';
 import {
   getBookCoverUrl,
   loadPdfDocument,
@@ -44,8 +55,10 @@ interface BookReaderProps {
   progress: BookProgress;
   paperTheme: PaperTheme;
   fontSize: number;
+  pageTurnSound?: boolean;
   onChangeFontSize: (size: number) => void;
   onChangePaperTheme: (theme: PaperTheme) => void;
+  onTogglePageTurnSound?: () => void;
   onUpdateProgress: (updater: (prev: BookProgress) => BookProgress) => void;
   onClose: () => void;
   initialPage?: number;
@@ -138,8 +151,10 @@ export const BookReader: React.FC<BookReaderProps> = ({
   progress,
   paperTheme,
   fontSize,
+  pageTurnSound = false,
   onChangeFontSize,
   onChangePaperTheme,
+  onTogglePageTurnSound,
   onUpdateProgress,
   onClose,
   initialPage,
@@ -163,12 +178,23 @@ export const BookReader: React.FC<BookReaderProps> = ({
 
   const [showToc, setShowToc] = useState<boolean>(false);
   const [showBookmarkPanel, setShowBookmarkPanel] = useState<boolean>(false);
+  const [showSearchPanel, setShowSearchPanel] = useState<boolean>(false);
+  const [showQuotePanel, setShowQuotePanel] = useState<boolean>(false);
+  const [inBookQuery, setInBookQuery] = useState<string>('');
+  const [quoteText, setQuoteText] = useState<string>('');
+  const [quoteNote, setQuoteNote] = useState<string>('');
+  const [ambientSound, setAmbientSound] = useState<AmbientSoundType>('off');
+  const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [selectedStyle, setSelectedStyle] = useState<BookmarkStyleId>(
     progress.bookmarkStyle || 'mystic-moon'
   );
   const [bookmarkNote, setBookmarkNote] = useState<string>('');
   const [pageInput, setPageInput] = useState<string>(String(startPage));
   const [justFinishedBanner, setJustFinishedBanner] = useState<boolean>(false);
+
+  const sessionCheckpointRef = useRef<number>(Date.now());
+  const pageTurnSoundRef = useRef<boolean>(pageTurnSound);
+  pageTurnSoundRef.current = pageTurnSound;
 
   const flipContainerRef = useRef<HTMLDivElement | null>(null);
   const pageFlipRef = useRef<PageFlip | null>(null);
@@ -201,11 +227,29 @@ export const BookReader: React.FC<BookReaderProps> = ({
   }, []);
 
   useEffect(() => {
+    const onFsChange = () => {
+      setIsFullscreen(Boolean(document.fullscreenElement));
+    };
+    document.addEventListener('fullscreenchange', onFsChange);
     return () => {
+      document.removeEventListener('fullscreenchange', onFsChange);
+      ambientAudio.stopAmbient();
       if (spotlightRafRef.current) {
         window.cancelAnimationFrame(spotlightRafRef.current);
       }
+      // Flush accumulated reading seconds on reader close
+      const deltaSec = Math.round(
+        (Date.now() - sessionCheckpointRef.current) / 1000
+      );
+      if (deltaSec >= 3 && deltaSec < 14400) {
+        onUpdateProgress((prev) => ({
+          ...prev,
+          readingSeconds: (prev.readingSeconds || 0) + deltaSec,
+          lastReadAt: Date.now(),
+        }));
+      }
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Compute crisp single-page dimensions for StPageFlip
@@ -522,6 +566,9 @@ export const BookReader: React.FC<BookReaderProps> = ({
       const newIdx = Number(e.data) || 0;
       populateWindow(newIdx);
       setCurrentPage(newIdx + 1);
+      if (pageTurnSoundRef.current) {
+        ambientAudio.playPageTurn();
+      }
     });
 
     pageFlipRef.current = pf;
@@ -553,6 +600,11 @@ export const BookReader: React.FC<BookReaderProps> = ({
     setPageInput(String(currentPage));
     const timer = window.setTimeout(() => {
       const now = Date.now();
+      const deltaSec = Math.round((now - sessionCheckpointRef.current) / 1000);
+      const validDelta = deltaSec >= 2 && deltaSec < 1800 ? deltaSec : 0;
+      if (validDelta > 0) {
+        sessionCheckpointRef.current = now;
+      }
       const reachedEnd = totalPages > 1 && currentPage >= totalPages;
       onUpdateProgress((prev) => {
         const nextFinished = prev.isFinished || reachedEnd;
@@ -565,6 +617,7 @@ export const BookReader: React.FC<BookReaderProps> = ({
           currentPage,
           firstOpenedAt: prev.firstOpenedAt ?? now,
           lastReadAt: now,
+          readingSeconds: (prev.readingSeconds || 0) + validDelta,
           isFinished: nextFinished,
           finishedAt: nextFinishedAt,
         };
@@ -600,6 +653,16 @@ export const BookReader: React.FC<BookReaderProps> = ({
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
+        if (!paginated?.isScannedPdf) {
+          e.preventDefault();
+          setShowSearchPanel(true);
+          setShowToc(false);
+          setShowBookmarkPanel(false);
+          setShowQuotePanel(false);
+        }
+        return;
+      }
       if (
         document.activeElement?.tagName === 'INPUT' ||
         document.activeElement?.tagName === 'TEXTAREA'
@@ -613,12 +676,110 @@ export const BookReader: React.FC<BookReaderProps> = ({
         e.preventDefault();
         goPrev();
       } else if (e.key === 'Escape') {
-        onClose();
+        if (showSearchPanel || showQuotePanel || showToc || showBookmarkPanel) {
+          setShowSearchPanel(false);
+          setShowQuotePanel(false);
+          setShowToc(false);
+          setShowBookmarkPanel(false);
+        } else {
+          onClose();
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [goNext, goPrev, onClose]);
+  }, [
+    goNext,
+    goPrev,
+    onClose,
+    paginated?.isScannedPdf,
+    showSearchPanel,
+    showQuotePanel,
+    showToc,
+    showBookmarkPanel,
+  ]);
+
+  const inBookMatches = useMemo(() => {
+    const rawQ = inBookQuery.trim();
+    if (!rawQ || rawQ.length < 2 || !paginated || paginated.isScannedPdf) {
+      return [] as Array<{ page: number; snippet: string }>;
+    }
+    const norm = (s: string) =>
+      s
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/đ/gi, 'd')
+        .toLowerCase();
+    const qNorm = norm(rawQ);
+    const hits: Array<{ page: number; snippet: string }> = [];
+
+    for (let i = 0; i < paginated.pages.length && hits.length < 60; i++) {
+      const pageText = paginated.pages[i].map((b) => b.text).join(' ');
+      const idx = norm(pageText).indexOf(qNorm);
+      if (idx !== -1) {
+        const start = Math.max(0, idx - 42);
+        const end = Math.min(pageText.length, idx + rawQ.length + 72);
+        const prefix = start > 0 ? '…' : '';
+        const suffix = end < pageText.length ? '…' : '';
+        hits.push({
+          page: i + 2,
+          snippet: `${prefix}${pageText.slice(start, end).trim()}${suffix}`,
+        });
+      }
+    }
+    return hits;
+  }, [inBookQuery, paginated]);
+
+  const handleCycleAmbientSound = () => {
+    const order: AmbientSoundType[] = ['off', 'rain', 'fireplace', 'night-wind'];
+    const next = order[(order.indexOf(ambientSound) + 1) % order.length];
+    setAmbientSound(next);
+    ambientAudio.setAmbient(next);
+  };
+
+  const handleToggleFullscreen = () => {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen?.().catch(() => {});
+    } else {
+      document.exitFullscreen?.().catch(() => {});
+    }
+  };
+
+  const handleSaveQuote = () => {
+    const cleaned = quoteText.trim();
+    if (!cleaned) return;
+    onUpdateProgress((prev) => ({
+      ...prev,
+      quotes: [
+        {
+          id: `qt-${Date.now()}`,
+          page: currentPage,
+          text: cleaned,
+          note: quoteNote.trim() || undefined,
+          createdAt: Date.now(),
+        },
+        ...(prev.quotes || []),
+      ],
+    }));
+    setQuoteText('');
+    setQuoteNote('');
+  };
+
+  const handleDeleteQuote = (quoteId: string) => {
+    onUpdateProgress((prev) => ({
+      ...prev,
+      quotes: (prev.quotes || []).filter((q) => q.id !== quoteId),
+    }));
+  };
+
+  const handleGrabCurrentPageExcerpt = () => {
+    if (!paginated || paginated.isScannedPdf || currentPage < 2) return;
+    const blocks = paginated.pages[currentPage - 2] || [];
+    const firstPara = blocks.find((b) => !b.isHeading && !b.isMeta)?.text || '';
+    if (firstPara) {
+      setQuoteText(firstPara.slice(0, 220));
+    }
+  };
 
   const theme = THEME_VARS[paperTheme];
   const activeChapter = useMemo(() => {
@@ -775,6 +936,8 @@ export const BookReader: React.FC<BookReaderProps> = ({
             onClick={() => {
               setShowToc((s) => !s);
               setShowBookmarkPanel(false);
+              setShowSearchPanel(false);
+              setShowQuotePanel(false);
             }}
             className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
               showToc
@@ -786,11 +949,53 @@ export const BookReader: React.FC<BookReaderProps> = ({
             <span className="hidden sm:inline">Mục lục</span>
           </button>
 
+          {!paginated?.isScannedPdf && (
+            <button
+              type="button"
+              onClick={() => {
+                setShowSearchPanel((s) => !s);
+                setShowToc(false);
+                setShowBookmarkPanel(false);
+                setShowQuotePanel(false);
+              }}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
+                showSearchPanel
+                  ? 'bg-[#C28E48] text-[#1E140D]'
+                  : 'border border-white/15 bg-white/5 text-[#F5EAD6] hover:bg-white/15'
+              }`}
+              title="Tìm kiếm trong sách (Ctrl+F)"
+            >
+              <Search className="h-4 w-4" />
+              <span className="hidden lg:inline">Tìm chữ</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => {
+              setShowQuotePanel((s) => !s);
+              setShowToc(false);
+              setShowBookmarkPanel(false);
+              setShowSearchPanel(false);
+            }}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
+              showQuotePanel
+                ? 'bg-[#9E5B24] text-white'
+                : 'border border-white/15 bg-white/5 text-[#F5EAD6] hover:bg-white/15'
+            }`}
+            title="Lưu trích dẫn hay & ghi chú"
+          >
+            <Quote className="h-4 w-4" />
+            <span className="hidden lg:inline">Trích dẫn</span>
+          </button>
+
           <button
             type="button"
             onClick={() => {
               setShowBookmarkPanel((s) => !s);
               setShowToc(false);
+              setShowSearchPanel(false);
+              setShowQuotePanel(false);
             }}
             className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
               showBookmarkPanel || activeBookmark
@@ -803,6 +1008,26 @@ export const BookReader: React.FC<BookReaderProps> = ({
             />
             <span className="hidden sm:inline">
               {activeBookmark ? 'Đã đánh dấu' : 'Đánh dấu'}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleCycleAmbientSound}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
+              ambientSound !== 'off'
+                ? 'bg-[#2C5B52] text-[#E9FAF4]'
+                : 'border border-white/15 bg-white/5 text-[#F5EAD6] hover:bg-white/15'
+            }`}
+            title={`Âm thanh nền: ${AMBIENT_SOUND_LABELS[ambientSound]}`}
+          >
+            {ambientSound === 'off' ? (
+              <VolumeX className="h-4 w-4 text-[#CBB89E]" />
+            ) : (
+              <Volume2 className="h-4 w-4 text-[#F3D37A]" />
+            )}
+            <span className="hidden xl:inline">
+              {AMBIENT_SOUND_LABELS[ambientSound]}
             </span>
           </button>
 
@@ -822,6 +1047,20 @@ export const BookReader: React.FC<BookReaderProps> = ({
               <Sun className="h-4 w-4 text-[#E7C27D]" />
             )}
             <span className="hidden md:inline">{theme.label}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleToggleFullscreen}
+            className="hidden sm:inline-flex items-center justify-center rounded-lg border border-white/15 bg-white/5 p-1.5 text-[#F5EAD6] transition hover:bg-white/15"
+            title={isFullscreen ? 'Thoát toàn màn hình' : 'Đọc toàn màn hình'}
+            aria-label="Toàn màn hình"
+          >
+            {isFullscreen ? (
+              <Minimize2 className="h-4 w-4" />
+            ) : (
+              <Maximize2 className="h-4 w-4" />
+            )}
           </button>
 
           <button
@@ -914,6 +1153,194 @@ export const BookReader: React.FC<BookReaderProps> = ({
                   </button>
                 );
               })}
+            </div>
+          </aside>
+        )}
+
+        {/* In-Book Search Drawer */}
+        {showSearchPanel && (
+          <aside className="absolute inset-y-0 left-0 z-40 flex w-80 sm:w-96 flex-col border-r border-[#C9B393]/30 bg-[#FAF5EC] text-[#221A14] shadow-2xl">
+            <div className="flex items-center justify-between border-b border-[#E3D5BF] px-4 py-3">
+              <div className="flex items-center gap-2">
+                <Search className="h-4 w-4 text-[#7A4B2A]" />
+                <h2 className="font-display text-xl font-bold">
+                  Tìm kiếm trong sách
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowSearchPanel(false)}
+                className="rounded-lg p-1.5 text-[#6B5B4E] hover:bg-[#EAE0CE]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="border-b border-[#E3D5BF] p-3">
+              <input
+                type="text"
+                autoFocus
+                value={inBookQuery}
+                onChange={(e) => setInBookQuery(e.target.value)}
+                placeholder="Nhập từ khóa hoặc tên nhân vật (từ 2 ký tự)..."
+                className="w-full rounded-lg border border-[#D8C7AE] bg-white px-3 py-2 text-xs text-[#221A14] placeholder:text-[#A5937F] focus:border-[#7A4B2A] focus:outline-none"
+              />
+              {inBookQuery.trim().length >= 2 && (
+                <p className="mt-1.5 text-[11px] text-[#7A6451]">
+                  Tìm thấy <strong>{inBookMatches.length}</strong> trang khớp
+                  {inBookMatches.length === 60 ? ' (hiển thị 60 kết quả đầu)' : ''}
+                </p>
+              )}
+            </div>
+            <div className="flex-1 overflow-y-auto p-3 space-y-2">
+              {inBookQuery.trim().length < 2 ? (
+                <p className="py-8 text-center text-xs text-[#8A755F]">
+                  Nhập từ khóa bất kỳ (không cần gõ dấu) để nhảy nhanh tới đoạn
+                  văn trong cuốn sách này.
+                </p>
+              ) : inBookMatches.length === 0 ? (
+                <p className="py-8 text-center text-xs text-[#8A755F]">
+                  Không tìm thấy đoạn văn nào khớp với “{inBookQuery}”.
+                </p>
+              ) : (
+                inBookMatches.map((m, i) => (
+                  <button
+                    key={`${m.page}-${i}`}
+                    type="button"
+                    onClick={() => {
+                      jumpToPage(m.page);
+                      setShowSearchPanel(false);
+                    }}
+                    className="block w-full rounded-xl border border-[#E4D6C1] bg-white p-2.5 text-left transition hover:border-[#BFA47E] hover:bg-[#F8F1E5]"
+                  >
+                    <div className="mb-1 flex items-center justify-between text-[11px] font-semibold text-[#7A4B2A]">
+                      <span>Trang {m.page}</span>
+                      <span className="text-[10px] font-normal text-[#9A856F]">
+                        Nhấn để mở →
+                      </span>
+                    </div>
+                    <p className="line-clamp-3 font-serif text-xs leading-relaxed text-[#3A2B20]">
+                      {m.snippet}
+                    </p>
+                  </button>
+                ))
+              )}
+            </div>
+          </aside>
+        )}
+
+        {/* Quote & Reading Notes Drawer */}
+        {showQuotePanel && (
+          <aside className="absolute inset-y-0 right-0 z-40 flex w-80 sm:w-[390px] flex-col border-l border-[#C9B393]/30 bg-[#FAF5EC] text-[#221A14] shadow-2xl">
+            <div className="flex items-center justify-between border-b border-[#E3D5BF] px-5 py-3.5">
+              <div>
+                <h2 className="font-display text-xl font-bold">
+                  Trích dẫn hay ✨
+                </h2>
+                <p className="text-[11px] text-[#7A6451]">
+                  Lưu câu văn tâm đắc tại trang {currentPage}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowQuotePanel(false)}
+                className="rounded-lg p-1.5 text-[#6B5B4E] hover:bg-[#EAE0CE]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-4 space-y-3">
+              {!paginated?.isScannedPdf && currentPage >= 2 && (
+                <button
+                  type="button"
+                  onClick={handleGrabCurrentPageExcerpt}
+                  className="w-full rounded-lg border border-dashed border-[#C7AD87] bg-[#F3E9D8] px-3 py-1.5 text-[11px] font-medium text-[#5A3E2A] hover:bg-[#EBDDCA]"
+                >
+                  + Lấy nhanh đoạn mở đầu trang {currentPage}
+                </button>
+              )}
+              <textarea
+                rows={3}
+                value={quoteText}
+                onChange={(e) => setQuoteText(e.target.value)}
+                placeholder="Gõ hoặc dán câu trích dẫn hay bạn muốn lưu lại..."
+                className="w-full rounded-lg border border-[#D8C7AE] bg-white px-3 py-2 font-serif text-xs text-[#221A14] placeholder:text-[#A5937F] focus:border-[#9E5B24] focus:outline-none"
+              />
+              <input
+                type="text"
+                value={quoteNote}
+                onChange={(e) => setQuoteNote(e.target.value)}
+                placeholder="Cảm nghĩ ngắn (tuỳ chọn)..."
+                className="w-full rounded-lg border border-[#D8C7AE] bg-white px-3 py-2 text-xs text-[#221A14] placeholder:text-[#A5937F] focus:border-[#9E5B24] focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={handleSaveQuote}
+                disabled={!quoteText.trim()}
+                className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#9E5B24] px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-[#7F4619] disabled:opacity-45"
+              >
+                <Quote className="h-3.5 w-3.5" />
+                Lưu trích dẫn trang {currentPage}
+              </button>
+
+              {onTogglePageTurnSound && (
+                <label className="flex items-center justify-between rounded-xl border border-[#E3D5BF] bg-[#F4EBDC] px-3 py-2 text-xs text-[#4A3628] cursor-pointer">
+                  <span>Âm thanh lật trang giấy nhẹ</span>
+                  <input
+                    type="checkbox"
+                    checked={pageTurnSound}
+                    onChange={onTogglePageTurnSound}
+                    className="h-4 w-4 accent-[#8E4B22]"
+                  />
+                </label>
+              )}
+
+              <div className="border-t border-[#E3D5BF] pt-3">
+                <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-[#7A6451]">
+                  Đã lưu trong cuốn này ({(progress.quotes || []).length})
+                </p>
+                {(progress.quotes || []).length === 0 ? (
+                  <p className="rounded-lg bg-[#F2E9DA] p-3 text-xs italic text-[#7A6451]">
+                    Chưa có trích dẫn nào cho cuốn sách này.
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {(progress.quotes || []).map((q) => (
+                      <div
+                        key={q.id}
+                        className="rounded-xl border border-[#E2D4BF] bg-white p-2.5"
+                      >
+                        <p className="font-serif text-xs italic leading-relaxed text-[#241B14]">
+                          “{q.text}”
+                        </p>
+                        {q.note && (
+                          <p className="mt-1 text-[11px] text-[#6B5B4E]">
+                            {q.note}
+                          </p>
+                        )}
+                        <div className="mt-2 flex items-center justify-between text-[11px]">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              jumpToPage(q.page);
+                              setShowQuotePanel(false);
+                            }}
+                            className="font-medium text-[#7A4B2A] hover:underline"
+                          >
+                            Mở trang {q.page}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteQuote(q.id)}
+                            className="rounded p-1 text-[#9B8570] hover:bg-[#F5E6E6] hover:text-[#8E2C2C]"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           </aside>
         )}
@@ -1184,6 +1611,11 @@ export const BookReader: React.FC<BookReaderProps> = ({
             <span className="w-10 text-right font-mono text-xs text-[#E5B968]">
               {progressPercent}%
             </span>
+            {totalPages > currentPage && (
+              <span className="hidden md:inline shrink-0 text-[11px] text-[#CBB89E]">
+                · ~{Math.max(1, Math.round((totalPages - currentPage) * 1.1))} phút còn lại
+              </span>
+            )}
           </div>
         </div>
       </footer>

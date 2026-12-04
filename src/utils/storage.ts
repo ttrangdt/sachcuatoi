@@ -11,12 +11,16 @@ export interface UserPrefs {
   paperTheme: 'cream' | 'white' | 'sepia' | 'night';
   defaultBookmarkStyle: BookmarkStyleId;
   fontSize: number; // 13 to 24 px
+  yearlyGoal?: number;
+  pageTurnSound?: boolean;
 }
 
 const DEFAULT_PREFS: UserPrefs = {
   paperTheme: 'cream',
   defaultBookmarkStyle: 'mystic-moon',
   fontSize: 18,
+  yearlyGoal: 12,
+  pageTurnSound: false,
 };
 
 export function loadAllProgress(): Record<string, BookProgress> {
@@ -44,6 +48,8 @@ export function getOrCreateProgress(
   if (existing) {
     return {
       ...existing,
+      quotes: existing.quotes || [],
+      readingSeconds: existing.readingSeconds || 0,
       totalPages: existing.totalPages || book.totalPages,
     };
   }
@@ -58,6 +64,9 @@ export function getOrCreateProgress(
     isFinished: false,
     finishedAt: null,
     totalPages: book.totalPages,
+    isFavorite: false,
+    quotes: [],
+    readingSeconds: 0,
   };
 }
 
@@ -137,4 +146,41 @@ export async function deleteCustomPdfBlob(bookId: string): Promise<void> {
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
   });
+}
+
+export interface LibraryBackupPayload {
+  version: number;
+  exportedAt: number;
+  progressMap: Record<string, BookProgress>;
+  prefs: UserPrefs;
+}
+
+export function exportLibraryBackup(
+  progressMap: Record<string, BookProgress>,
+  prefs: UserPrefs
+): string {
+  const payload: LibraryBackupPayload = {
+    version: 1,
+    exportedAt: Date.now(),
+    progressMap,
+    prefs,
+  };
+  return JSON.stringify(payload, null, 2);
+}
+
+export function parseLibraryBackup(raw: string): LibraryBackupPayload | null {
+  try {
+    const parsed = JSON.parse(raw) as Partial<LibraryBackupPayload>;
+    if (!parsed || typeof parsed.progressMap !== 'object' || !parsed.progressMap) {
+      return null;
+    }
+    return {
+      version: parsed.version || 1,
+      exportedAt: parsed.exportedAt || Date.now(),
+      progressMap: parsed.progressMap,
+      prefs: parsed.prefs ? { ...DEFAULT_PREFS, ...parsed.prefs } : DEFAULT_PREFS,
+    };
+  } catch {
+    return null;
+  }
 }
