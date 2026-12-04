@@ -2,7 +2,10 @@ import fs from 'fs';
 import path from 'path';
 import zlib from 'zlib';
 import { execFileSync } from 'child_process';
+import { pathToFileURL } from 'url';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
+
+const PDFJS_WASM_URL = pathToFileURL('d:/sachcuatoi/node_modules/pdfjs-dist/wasm/').href;
 
 const SACH_DIR = 'd:/sachcuatoi/sach';
 const OUT_TEXT_DIR = 'd:/sachcuatoi/public/books/text';
@@ -618,7 +621,7 @@ for (const file of files) {
 
   const fullPdfPath = path.join(SACH_DIR, file);
   const data = new Uint8Array(fs.readFileSync(fullPdfPath));
-  const doc = await pdfjs.getDocument({ data, verbosity: 0 }).promise;
+  const doc = await pdfjs.getDocument({ data, wasmUrl: PDFJS_WASM_URL, verbosity: 0 }).promise;
 
   // 1. Extract real Page-1 Cover PNG & sample its real dominant color for the book spine!
   const coverFilePath = path.join(OUT_COVER_DIR, `${meta.id}.png`);

@@ -23,14 +23,14 @@ export async function loadPdfDocument(book: BookItem): Promise<PDFDocumentProxy>
         throw new Error('Không tìm thấy tệp PDF đã lưu trong trình duyệt.');
       }
       const copy = buffer.slice(0);
-      return pdfjsLib.getDocument({ data: new Uint8Array(copy) }).promise;
+      return pdfjsLib.getDocument({ data: new Uint8Array(copy), wasmUrl: './wasm/' }).promise;
     }
 
     if (!book.pdfUrl) {
       throw new Error('Thiếu đường dẫn tệp sách.');
     }
 
-    return pdfjsLib.getDocument({ url: book.pdfUrl }).promise;
+    return pdfjsLib.getDocument({ url: book.pdfUrl, wasmUrl: './wasm/' }).promise;
   })();
 
   docCache.set(book.id, loader);
