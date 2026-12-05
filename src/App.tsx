@@ -416,6 +416,14 @@ export default function App() {
                     quotes: (prev.quotes || []).filter((q) => q.id !== quoteId),
                   }));
                 }}
+                onToggleFlashcardMastered={(book, cardId, mastered) => {
+                  updateBookProgress(book, (prev) => ({
+                    ...prev,
+                    flashcards: (prev.flashcards || []).map((c) =>
+                      c.id === cardId ? { ...c, mastered } : c
+                    ),
+                  }));
+                }}
                 onExportBackup={handleExportBackup}
                 onImportBackup={handleImportBackup}
               />

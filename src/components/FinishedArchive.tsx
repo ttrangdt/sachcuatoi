@@ -3,10 +3,12 @@ import {
   Award,
   BookOpen,
   Calendar,
+  Check,
   Clock,
   Download,
-  Heart,
+  Flame,
   History,
+  Layers,
   Quote,
   RotateCcw,
   Star,
@@ -36,11 +38,39 @@ interface FinishedArchiveProps {
     patch: { rating?: number; review?: string }
   ) => void;
   onDeleteQuote: (book: BookItem, quoteId: string) => void;
+  onToggleFlashcardMastered: (
+    book: BookItem,
+    cardId: string,
+    mastered: boolean
+  ) => void;
   onExportBackup: () => void;
   onImportBackup: (jsonText: string) => boolean;
 }
 
-type JournalTab = 'overview' | 'finished' | 'quotes';
+type JournalTab = 'overview' | 'finished' | 'flashcards' | 'quotes';
+
+function computeReadingStreak(progressMap: Record<string, BookProgress>): number {
+  const dateSet = new Set<string>();
+  for (const p of Object.values(progressMap)) {
+    for (const d of p.readDates || []) {
+      dateSet.add(d);
+    }
+  }
+  if (dateSet.size === 0) return 0;
+
+  let streak = 0;
+  const cursor = new Date();
+  const todayStr = cursor.toISOString().slice(0, 10);
+  if (!dateSet.has(todayStr)) {
+    // Allow streak to continue if user read yesterday
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  while (dateSet.has(cursor.toISOString().slice(0, 10))) {
+    streak++;
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  return streak;
+}
 
 function formatAccumulatedTime(seconds: number): string {
   if (!seconds || seconds < 60) return '< 1 phút';
@@ -238,12 +268,15 @@ export const FinishedArchive: React.FC<FinishedArchiveProps> = ({
   onUnmarkFinished,
   onUpdateBookMeta,
   onDeleteQuote,
+  onToggleFlashcardMastered,
   onExportBackup,
   onImportBackup,
 }) => {
   const [tab, setTab] = useState<JournalTab>('overview');
   const [now, setNow] = useState<number>(() => Date.now());
   const [backupStatus, setBackupStatus] = useState<string | null>(null);
+  const [fcIdx, setFcIdx] = useState<number>(0);
+  const [fcFlipped, setFcFlipped] = useState<boolean>(false);
   const importInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -294,6 +327,25 @@ export const FinishedArchive: React.FC<FinishedArchiveProps> = ({
     return list.sort((a, b) => b.quote.createdAt - a.quote.createdAt);
   }, [allBooks, progressMap]);
 
+  const allFlashcards = useMemo(() => {
+    const list: Array<{
+      book: BookItem;
+      card: NonNullable<BookProgress['flashcards']>[number];
+    }> = [];
+    for (const book of allBooks) {
+      const cards = progressMap[book.id]?.flashcards || [];
+      for (const card of cards) {
+        list.push({ book, card });
+      }
+    }
+    return list.sort((a, b) => Number(Boolean(a.card.mastered)) - Number(Boolean(b.card.mastered)));
+  }, [allBooks, progressMap]);
+
+  const readingStreak = useMemo(
+    () => computeReadingStreak(progressMap),
+    [progressMap]
+  );
+
   const goalPct = Math.min(
     100,
     Math.round((finishedBooks.length / Math.max(1, yearlyGoal)) * 100)
@@ -325,6 +377,7 @@ export const FinishedArchive: React.FC<FinishedArchiveProps> = ({
           [
             ['overview', `Tổng quan & Đang đọc (${readingBooks.length})`],
             ['finished', `Đã hoàn thành (${finishedBooks.length})`],
+            ['flashcards', `Ôn tập Flashcard (${allFlashcards.length})`],
             ['quotes', `Trích dẫn & Sao lưu (${allQuotes.length})`],
           ] as [JournalTab, string][]
         ).map(([key, label]) => (
@@ -361,17 +414,17 @@ export const FinishedArchive: React.FC<FinishedArchiveProps> = ({
             </div>
             <div className="rounded-xl border border-[#E2D4BF] bg-[#FCF8F1] p-3">
               <p className="flex items-center gap-1 text-[11px] text-[#7A6451]">
-                <Heart className="h-3 w-3 text-[#C23B4E]" />
-                Yêu thích
+                <Flame className="h-3.5 w-3.5 text-[#D4622A]" />
+                Chuỗi đọc liên tiếp
               </p>
-              <p className="mt-0.5 font-display text-2xl font-bold text-[#B32944]">
-                {favoriteCount}
+              <p className="mt-0.5 font-display text-2xl font-bold text-[#B84A1B]">
+                {readingStreak} ngày
               </p>
             </div>
             <div className="rounded-xl border border-[#E2D4BF] bg-[#FCF8F1] p-3">
               <p className="flex items-center gap-1 text-[11px] text-[#7A6451]">
                 <Clock className="h-3 w-3 text-[#9E5B24]" />
-                Tổng giờ đọc
+                Tổng giờ đọc · ♥ {favoriteCount}
               </p>
               <p className="mt-0.5 font-display text-2xl font-bold text-[#221A14]">
                 {formatAccumulatedTime(totalReadingSeconds)}
@@ -529,7 +582,92 @@ export const FinishedArchive: React.FC<FinishedArchiveProps> = ({
         </>
       )}
 
-      {/* TAB 3: SAVED QUOTES & JSON BACKUP/RESTORE */}
+      {/* TAB 3: GLOBAL FLASHCARD REVIEW DECK */}
+      {tab === 'flashcards' && (
+        <div className="space-y-4">
+          {allFlashcards.length === 0 ? (
+            <div className="rounded-2xl border border-[#DFD2BE] bg-[#FCF8F1] px-6 py-14 text-center shadow-sm">
+              <Layers className="mx-auto h-11 w-11 text-[#B08D5B]" />
+              <h3 className="mt-4 font-display text-2xl font-bold text-[#221A14]">
+                Chưa có thẻ Flashcard nào
+              </h3>
+              <p className="mx-auto mt-2 max-w-md text-sm text-[#6B5B4E]">
+                Khi đang đọc sách, hãy nhấn nút <strong>“Học sách”</strong> hoặc
+                bật <strong>“Chọn chữ”</strong> để bôi đen khái niệm hay trên
+                trang và tạo thẻ ghi nhớ ôn tập tại đây.
+              </p>
+            </div>
+          ) : (() => {
+            const safeIdx = fcIdx % allFlashcards.length;
+            const current = allFlashcards[safeIdx];
+            const masteredTotal = allFlashcards.filter((x) => x.card.mastered).length;
+            return (
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E2D4BF] bg-[#F3EADD] px-4 py-2.5 text-xs">
+                  <span className="font-semibold text-[#3A2317]">
+                    Thẻ {safeIdx + 1} / {allFlashcards.length} · Đã thuộc{' '}
+                    {masteredTotal}/{allFlashcards.length}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => onOpenBook(current.book, current.card.page)}
+                    className="font-medium text-[#7A4B2A] hover:underline"
+                  >
+                    {current.book.title} (Trang {current.card.page}) →
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setFcFlipped((f) => !f)}
+                  className="flex min-h-[210px] w-full flex-col items-center justify-center rounded-2xl border-2 border-[#D2BA94] bg-white p-6 text-center shadow-sm transition hover:border-[#9E5B24]"
+                >
+                  <span className="mb-3 rounded-full bg-[#F3E9D8] px-3 py-0.5 text-[10.5px] font-semibold uppercase tracking-wider text-[#7A5434]">
+                    {fcFlipped
+                      ? 'Mặt sau · Ý nghĩa / Bài học'
+                      : 'Mặt trước · Khái niệm / Câu hỏi'}
+                  </span>
+                  <p className="max-w-xl font-serif text-lg leading-relaxed text-[#221A14]">
+                    {fcFlipped ? current.card.back : current.card.front}
+                  </p>
+                  <span className="mt-4 text-xs italic text-[#9A856F]">
+                    (Nhấn vào thẻ để lật xem đáp án)
+                  </span>
+                </button>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onToggleFlashcardMastered(current.book, current.card.id, false);
+                      setFcFlipped(false);
+                      setFcIdx((i) => (i + 1) % allFlashcards.length);
+                    }}
+                    className="flex items-center justify-center gap-1.5 rounded-xl border border-[#D8C5A8] bg-white py-2.5 text-xs font-medium text-[#6B4E37] hover:bg-[#F3EADD]"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    Cần ôn lại
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onToggleFlashcardMastered(current.book, current.card.id, true);
+                      setFcFlipped(false);
+                      setFcIdx((i) => (i + 1) % allFlashcards.length);
+                    }}
+                    className="flex items-center justify-center gap-1.5 rounded-xl bg-[#24664B] py-2.5 text-xs font-semibold text-white hover:bg-[#1B503A]"
+                  >
+                    <Check className="h-3.5 w-3.5" />
+                    Đã nhớ ✓
+                  </button>
+                </div>
+              </div>
+            );
+          })()}
+        </div>
+      )}
+
+      {/* TAB 4: SAVED QUOTES & JSON BACKUP/RESTORE */}
       {tab === 'quotes' && (
         <div className="space-y-4">
           {/* Backup & Restore Card */}

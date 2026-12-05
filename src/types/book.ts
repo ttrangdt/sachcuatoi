@@ -66,6 +66,15 @@ export interface QuoteEntry {
   createdAt: number;
 }
 
+export interface FlashcardEntry {
+  id: string;
+  page: number;
+  front: string; // Khái niệm / Câu hỏi / Từ mới
+  back: string; // Giải thích / Bài học / Ghi nhớ
+  mastered?: boolean;
+  createdAt: number;
+}
+
 export interface BookProgress {
   bookId: string;
   currentPage: number;
@@ -81,7 +90,10 @@ export interface BookProgress {
   rating?: number; // 1 to 5 stars
   review?: string;
   quotes?: QuoteEntry[];
+  flashcards?: FlashcardEntry[];
+  chapterSummaries?: Record<string, string>;
   readingSeconds?: number;
+  readDates?: string[]; // YYYY-MM-DD dates when user read this book
 }
 
 export type ShelfViewMode = 'cover' | 'spine';

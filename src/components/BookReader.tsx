@@ -6,6 +6,11 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Copy,
+  ExternalLink,
+  GraduationCap,
+  Highlighter,
+  Layers,
   List,
   Maximize2,
   Minimize2,
@@ -16,6 +21,7 @@ import {
   Search,
   Sparkles,
   Sun,
+  Timer,
   Trash2,
   X,
   BookOpen,
@@ -27,6 +33,7 @@ import {
   BookmarkStyleId,
   PaperTheme,
 } from '../types/book';
+import { StudyDrawer, StudyTab, formatMmSs } from './StudyDrawer';
 import {
   getBookCoverUrl,
   loadPdfDocument,
@@ -169,6 +176,23 @@ export const BookReader: React.FC<BookReaderProps> = ({
   const [showBookmarkPanel, setShowBookmarkPanel] = useState<boolean>(false);
   const [showSearchPanel, setShowSearchPanel] = useState<boolean>(false);
   const [showQuotePanel, setShowQuotePanel] = useState<boolean>(false);
+  const [showStudyPanel, setShowStudyPanel] = useState<boolean>(false);
+  const [studyInitialTab, setStudyInitialTab] = useState<StudyTab>('flashcards');
+  const [draftFlashcardFront, setDraftFlashcardFront] = useState<string>('');
+  const [selectMode, setSelectMode] = useState<boolean>(false);
+  const [selectionPopover, setSelectionPopover] = useState<{
+    text: string;
+    x: number;
+    y: number;
+  } | null>(null);
+  const [copiedToast, setCopiedToast] = useState<boolean>(false);
+
+  // Pomodoro state (only ticks when user explicitly presses Start!)
+  const [pomoPresetMinutes, setPomoPresetMinutes] = useState<number>(25);
+  const [pomoSecondsLeft, setPomoSecondsLeft] = useState<number>(25 * 60);
+  const [pomoRunning, setPomoRunning] = useState<boolean>(false);
+  const [pomoFinishedToast, setPomoFinishedToast] = useState<boolean>(false);
+
   const [inBookQuery, setInBookQuery] = useState<string>('');
   const [quoteText, setQuoteText] = useState<string>('');
   const [quoteNote, setQuoteNote] = useState<string>('');
@@ -255,13 +279,35 @@ export const BookReader: React.FC<BookReaderProps> = ({
 
   useEffect(() => {
     const now = Date.now();
-    onUpdateProgress((prev) => ({
-      ...prev,
-      firstOpenedAt: prev.firstOpenedAt ?? now,
-      lastReadAt: now,
-    }));
+    const todayIso = new Date().toISOString().slice(0, 10);
+    onUpdateProgress((prev) => {
+      const dates = prev.readDates || [];
+      const nextDates = dates.includes(todayIso) ? dates : [...dates, todayIso];
+      return {
+        ...prev,
+        firstOpenedAt: prev.firstOpenedAt ?? now,
+        lastReadAt: now,
+        readDates: nextDates,
+      };
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [book.id]);
+
+  // Pomodoro timer tick (only active while pomoRunning === true)
+  useEffect(() => {
+    if (!pomoRunning) return;
+    const id = window.setInterval(() => {
+      setPomoSecondsLeft((sec) => {
+        if (sec <= 1) {
+          setPomoRunning(false);
+          setPomoFinishedToast(true);
+          return 0;
+        }
+        return sec - 1;
+      });
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [pomoRunning]);
 
   useEffect(() => {
     let active = true;
@@ -658,11 +704,20 @@ export const BookReader: React.FC<BookReaderProps> = ({
         e.preventDefault();
         goPrev();
       } else if (e.key === 'Escape') {
-        if (showSearchPanel || showQuotePanel || showToc || showBookmarkPanel) {
+        if (
+          selectionPopover ||
+          showSearchPanel ||
+          showQuotePanel ||
+          showToc ||
+          showBookmarkPanel ||
+          showStudyPanel
+        ) {
+          setSelectionPopover(null);
           setShowSearchPanel(false);
           setShowQuotePanel(false);
           setShowToc(false);
           setShowBookmarkPanel(false);
+          setShowStudyPanel(false);
         } else {
           onClose();
         }
@@ -675,10 +730,12 @@ export const BookReader: React.FC<BookReaderProps> = ({
     goPrev,
     onClose,
     paginated?.isScannedPdf,
+    selectionPopover,
     showSearchPanel,
     showQuotePanel,
     showToc,
     showBookmarkPanel,
+    showStudyPanel,
   ]);
 
   const inBookMatches = useMemo(() => {
@@ -754,6 +811,81 @@ export const BookReader: React.FC<BookReaderProps> = ({
     if (firstPara) {
       setQuoteText(firstPara.slice(0, 220));
     }
+  };
+
+  const handleStageMouseUp = () => {
+    if (!selectMode) return;
+    const sel = window.getSelection();
+    const text = sel ? sel.toString().replace(/\s+/g, ' ').trim() : '';
+    if (text.length < 2 || !sel || sel.rangeCount === 0) {
+      setSelectionPopover(null);
+      return;
+    }
+    const rect = sel.getRangeAt(0).getBoundingClientRect();
+    if (rect.width === 0 && rect.height === 0) return;
+    setSelectionPopover({
+      text: text.slice(0, 420),
+      x: Math.max(150, Math.min(window.innerWidth - 150, rect.left + rect.width / 2)),
+      y: Math.max(70, rect.top - 12),
+    });
+  };
+
+  const handleQuickSaveQuoteFromSelection = () => {
+    if (!selectionPopover) return;
+    const text = selectionPopover.text;
+    onUpdateProgress((prev) => ({
+      ...prev,
+      quotes: [
+        {
+          id: `qt-${Date.now()}`,
+          page: currentPage,
+          text,
+          createdAt: Date.now(),
+        },
+        ...(prev.quotes || []),
+      ],
+    }));
+    window.getSelection()?.removeAllRanges();
+    setSelectionPopover(null);
+    setShowQuotePanel(true);
+    setShowStudyPanel(false);
+    setShowToc(false);
+    setShowBookmarkPanel(false);
+    setShowSearchPanel(false);
+  };
+
+  const handleQuickCreateFlashcardFromSelection = () => {
+    if (!selectionPopover) return;
+    setDraftFlashcardFront(selectionPopover.text);
+    setStudyInitialTab('flashcards');
+    window.getSelection()?.removeAllRanges();
+    setSelectionPopover(null);
+    setShowStudyPanel(true);
+    setShowQuotePanel(false);
+    setShowToc(false);
+    setShowBookmarkPanel(false);
+    setShowSearchPanel(false);
+  };
+
+  const handleCopySelection = () => {
+    if (!selectionPopover) return;
+    navigator.clipboard?.writeText(selectionPopover.text).catch(() => {});
+    setCopiedToast(true);
+    window.setTimeout(() => setCopiedToast(false), 1400);
+    window.getSelection()?.removeAllRanges();
+    setSelectionPopover(null);
+  };
+
+  const handleLookupSelection = () => {
+    if (!selectionPopover) return;
+    const q = encodeURIComponent(selectionPopover.text.slice(0, 80));
+    window.open(
+      `https://vi.wikipedia.org/w/index.php?search=${q}`,
+      '_blank',
+      'noopener,noreferrer'
+    );
+    window.getSelection()?.removeAllRanges();
+    setSelectionPopover(null);
   };
 
   const theme = THEME_VARS[paperTheme];
@@ -913,6 +1045,7 @@ export const BookReader: React.FC<BookReaderProps> = ({
               setShowBookmarkPanel(false);
               setShowSearchPanel(false);
               setShowQuotePanel(false);
+              setShowStudyPanel(false);
             }}
             className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
               showToc
@@ -928,10 +1061,62 @@ export const BookReader: React.FC<BookReaderProps> = ({
             <button
               type="button"
               onClick={() => {
+                setSelectMode((s) => !s);
+                setSelectionPopover(null);
+              }}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
+                selectMode
+                  ? 'bg-[#D49B35] text-[#1D130B] shadow'
+                  : 'border border-white/15 bg-white/5 text-[#F5EAD6] hover:bg-white/15'
+              }`}
+              title={
+                selectMode
+                  ? 'Đang bật chế độ Chọn chữ: bôi đen câu văn trên trang để lưu trích dẫn / tạo flashcard / tra từ (lật trang bằng mũi tên)'
+                  : 'Bật chế độ Chọn chữ để bôi đen câu văn trên trang sách'
+              }
+            >
+              <Highlighter className="h-4 w-4" />
+              <span className="hidden lg:inline">
+                {selectMode ? 'Đang chọn chữ' : 'Chọn chữ'}
+              </span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => {
+              setShowStudyPanel((s) => !s);
+              setShowToc(false);
+              setShowBookmarkPanel(false);
+              setShowSearchPanel(false);
+              setShowQuotePanel(false);
+            }}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
+              showStudyPanel || pomoRunning
+                ? 'bg-[#2C5B52] text-[#E9FAF4] shadow'
+                : 'border border-white/15 bg-white/5 text-[#F5EAD6] hover:bg-white/15'
+            }`}
+            title="Góc Học Sách: Flashcard, Tóm tắt chương & Pomodoro"
+          >
+            {pomoRunning ? (
+              <Timer className="h-4 w-4 text-[#F3D37A]" />
+            ) : (
+              <GraduationCap className="h-4 w-4" />
+            )}
+            <span className="hidden sm:inline">
+              {pomoRunning ? formatMmSs(pomoSecondsLeft) : 'Học sách'}
+            </span>
+          </button>
+
+          {!paginated?.isScannedPdf && (
+            <button
+              type="button"
+              onClick={() => {
                 setShowSearchPanel((s) => !s);
                 setShowToc(false);
                 setShowBookmarkPanel(false);
                 setShowQuotePanel(false);
+                setShowStudyPanel(false);
               }}
               className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
                 showSearchPanel
@@ -941,7 +1126,7 @@ export const BookReader: React.FC<BookReaderProps> = ({
               title="Tìm kiếm trong sách (Ctrl+F)"
             >
               <Search className="h-4 w-4" />
-              <span className="hidden lg:inline">Tìm chữ</span>
+              <span className="hidden xl:inline">Tìm chữ</span>
             </button>
           )}
 
@@ -952,6 +1137,7 @@ export const BookReader: React.FC<BookReaderProps> = ({
               setShowToc(false);
               setShowBookmarkPanel(false);
               setShowSearchPanel(false);
+              setShowStudyPanel(false);
             }}
             className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
               showQuotePanel
@@ -961,7 +1147,7 @@ export const BookReader: React.FC<BookReaderProps> = ({
             title="Lưu trích dẫn hay & ghi chú"
           >
             <Quote className="h-4 w-4" />
-            <span className="hidden lg:inline">Trích dẫn</span>
+            <span className="hidden xl:inline">Trích dẫn</span>
           </button>
 
           <button
@@ -971,6 +1157,7 @@ export const BookReader: React.FC<BookReaderProps> = ({
               setShowToc(false);
               setShowSearchPanel(false);
               setShowQuotePanel(false);
+              setShowStudyPanel(false);
             }}
             className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
               showBookmarkPanel || activeBookmark
@@ -1034,6 +1221,74 @@ export const BookReader: React.FC<BookReaderProps> = ({
           </button>
         </div>
       </header>
+
+      {pomoFinishedToast && (
+        <div className="flex items-center justify-between bg-[#244E46] px-5 py-1.5 text-xs text-[#E8FAF5]">
+          <div className="flex items-center gap-2">
+            <Timer className="h-4 w-4 text-[#F3D37A]" />
+            <span>
+              Hoàn thành phiên đọc sâu{' '}
+              <strong>{pomoPresetMinutes} phút</strong>! Hãy nghỉ mắt một chút
+              hoặc ghi vài dòng tóm tắt chương nhé ✨
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setPomoFinishedToast(false)}
+            className="rounded p-1 hover:bg-white/10"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+
+      {copiedToast && (
+        <div className="fixed bottom-16 left-1/2 z-50 -translate-x-1/2 rounded-full bg-[#24664B] px-4 py-1.5 text-xs font-semibold text-white shadow-lg">
+          Đã sao chép đoạn văn ✓
+        </div>
+      )}
+
+      {/* Floating Inline Text-Selection Study Popover */}
+      {selectionPopover && (
+        <div
+          className="fixed z-50 flex -translate-x-1/2 -translate-y-full items-center gap-1 rounded-full border border-[#E5C16C]/50 bg-[#1E140E]/95 px-2 py-1 text-[11px] text-[#F8E7C2] shadow-2xl backdrop-blur-md"
+          style={{ left: selectionPopover.x, top: selectionPopover.y }}
+          onMouseDown={(e) => e.stopPropagation()}
+        >
+          <button
+            type="button"
+            onClick={handleQuickSaveQuoteFromSelection}
+            className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-medium transition hover:bg-[#9E5B24] hover:text-white"
+          >
+            <Quote className="h-3 w-3" />
+            Trích dẫn
+          </button>
+          <button
+            type="button"
+            onClick={handleQuickCreateFlashcardFromSelection}
+            className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-medium transition hover:bg-[#2C5B52] hover:text-white"
+          >
+            <Layers className="h-3 w-3" />
+            Flashcard
+          </button>
+          <button
+            type="button"
+            onClick={handleLookupSelection}
+            className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-medium transition hover:bg-white/15"
+          >
+            <ExternalLink className="h-3 w-3" />
+            Tra từ
+          </button>
+          <button
+            type="button"
+            onClick={handleCopySelection}
+            className="inline-flex items-center gap-1 rounded-full px-2 py-1 font-medium transition hover:bg-white/15"
+            title="Sao chép"
+          >
+            <Copy className="h-3 w-3" />
+          </button>
+        </div>
+      )}
 
       {justFinishedBanner && (
         <div className="flex items-center justify-between bg-[#1F4E3D] px-5 py-1.5 text-xs text-[#E7F8EE]">
@@ -1288,6 +1543,43 @@ export const BookReader: React.FC<BookReaderProps> = ({
           </aside>
         )}
 
+        {/* Study Studio Drawer (Flashcards, Chapter Summaries, Pomodoro) */}
+        {showStudyPanel && (
+          <StudyDrawer
+            book={book}
+            progress={progress}
+            currentPage={currentPage}
+            activeChapterTitle={activeChapter?.title || ''}
+            initialTab={studyInitialTab}
+            draftFlashcardFront={draftFlashcardFront}
+            onClearDraftFlashcard={() => setDraftFlashcardFront('')}
+            onJumpToPage={jumpToPage}
+            onUpdateProgress={onUpdateProgress}
+            pomoSecondsLeft={pomoSecondsLeft}
+            pomoRunning={pomoRunning}
+            pomoPresetMinutes={pomoPresetMinutes}
+            onSelectPomoPreset={(mins) => {
+              setPomoRunning(false);
+              setPomoPresetMinutes(mins);
+              setPomoSecondsLeft(mins * 60);
+              setPomoFinishedToast(false);
+            }}
+            onTogglePomoRunning={() => {
+              setPomoFinishedToast(false);
+              if (pomoSecondsLeft <= 0) {
+                setPomoSecondsLeft(pomoPresetMinutes * 60);
+              }
+              setPomoRunning((r) => !r);
+            }}
+            onResetPomo={() => {
+              setPomoRunning(false);
+              setPomoSecondsLeft(pomoPresetMinutes * 60);
+              setPomoFinishedToast(false);
+            }}
+            onClose={() => setShowStudyPanel(false)}
+          />
+        )}
+
         {/* Bookmark Studio Drawer */}
         {showBookmarkPanel && (
           <aside className="absolute inset-y-0 right-0 z-40 flex w-80 sm:w-[400px] flex-col border-l border-[#C9B393]/30 bg-[#FAF5EC] text-[#221A14] shadow-2xl">
@@ -1486,7 +1778,16 @@ export const BookReader: React.FC<BookReaderProps> = ({
             )}
 
             {/* StPageFlip Mount Container */}
-            <div ref={flipContainerRef} className="stf-host" />
+            <div
+              ref={flipContainerRef}
+              className={`stf-host ${selectMode ? 'select-text cursor-text' : ''}`}
+              onMouseDownCapture={(e) => {
+                if (selectMode && (e.target as HTMLElement).closest('.stf-body')) {
+                  e.stopPropagation();
+                }
+              }}
+              onMouseUp={handleStageMouseUp}
+            />
           </div>
         )}
 

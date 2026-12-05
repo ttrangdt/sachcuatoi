@@ -47,6 +47,9 @@ export function getOrCreateProgress(
     return {
       ...existing,
       quotes: existing.quotes || [],
+      flashcards: existing.flashcards || [],
+      chapterSummaries: existing.chapterSummaries || {},
+      readDates: existing.readDates || [],
       readingSeconds: existing.readingSeconds || 0,
       totalPages: existing.totalPages || book.totalPages,
     };
@@ -64,6 +67,9 @@ export function getOrCreateProgress(
     totalPages: book.totalPages,
     isFavorite: false,
     quotes: [],
+    flashcards: [],
+    chapterSummaries: {},
+    readDates: [],
     readingSeconds: 0,
   };
 }
