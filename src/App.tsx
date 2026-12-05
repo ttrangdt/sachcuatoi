@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen, Feather, Plus, Search, X } from 'lucide-react';
 import { DEFAULT_BOOKS } from './data/defaultBooks';
-import { BookItem, BookProgress, PaperTheme } from './types/book';
+import { BookItem, BookProgress, PaperTheme, ReaderFontId } from './types/book';
 import {
   deleteCustomPdfBlob,
   exportLibraryBackup,
@@ -451,8 +451,12 @@ export default function App() {
           progress={getOrCreateProgress(progressMap, activeBook.book)}
           paperTheme={prefs.paperTheme}
           fontSize={prefs.fontSize}
+          fontFamily={prefs.fontFamily || 'newsreader'}
           onChangeFontSize={(fontSize) =>
             setPrefs((p) => ({ ...p, fontSize }))
+          }
+          onChangeFontFamily={(fontFamily: ReaderFontId) =>
+            setPrefs((p) => ({ ...p, fontFamily }))
           }
           onChangePaperTheme={(paperTheme: PaperTheme) =>
             setPrefs((p) => ({ ...p, paperTheme }))

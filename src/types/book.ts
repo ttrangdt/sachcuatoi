@@ -99,3 +99,9 @@ export interface BookProgress {
 export type ShelfViewMode = 'cover' | 'spine';
 export type LibraryTab = 'all' | 'reading' | 'finished';
 export type PaperTheme = 'cream' | 'white' | 'sepia' | 'night';
+export type ReaderFontId =
+  | 'newsreader'
+  | 'lora'
+  | 'merriweather'
+  | 'be-vietnam'
+  | 'cormorant';

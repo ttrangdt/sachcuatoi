@@ -79,11 +79,12 @@ export function paginateBookText(
   options: {
     isMobile: boolean;
     fontSize: number;
+    fontFamilyCss?: string;
     colWidth: number;
     colHeight: number;
   }
 ): PaginatedBook {
-  const { fontSize, colWidth, colHeight } = options;
+  const { fontSize, fontFamilyCss, colWidth, colHeight } = options;
 
   const ctx = getMeasureCtx();
   const safeWidth = Math.max(220, colWidth - 10);
@@ -94,7 +95,7 @@ export function paginateBookText(
   const maxHeightPx = Math.max(260, colHeight - 10);
 
   if (ctx) {
-    ctx.font = `400 ${fontSize}px Newsreader, Georgia, serif`;
+    ctx.font = `400 ${fontSize}px ${fontFamilyCss || 'Newsreader, Georgia, serif'}`;
   }
   const spaceWidth = ctx ? ctx.measureText(' ').width : fontSize * 0.28;
 

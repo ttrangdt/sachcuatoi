@@ -32,6 +32,7 @@ import {
   BookTextData,
   BookmarkStyleId,
   PaperTheme,
+  ReaderFontId,
 } from '../types/book';
 import { StudyDrawer, StudyTab, formatMmSs } from './StudyDrawer';
 import {
@@ -55,12 +56,52 @@ interface BookReaderProps {
   progress: BookProgress;
   paperTheme: PaperTheme;
   fontSize: number;
+  fontFamily: ReaderFontId;
   onChangeFontSize: (size: number) => void;
+  onChangeFontFamily: (font: ReaderFontId) => void;
   onChangePaperTheme: (theme: PaperTheme) => void;
   onUpdateProgress: (updater: (prev: BookProgress) => BookProgress) => void;
   onClose: () => void;
   initialPage?: number;
 }
+
+const READER_FONT_OPTIONS: Array<{
+  id: ReaderFontId;
+  label: string;
+  desc: string;
+  css: string;
+}> = [
+  {
+    id: 'newsreader',
+    label: 'Newsreader',
+    desc: 'Sách in cổ điển (Mặc định)',
+    css: '"Newsreader", Georgia, serif',
+  },
+  {
+    id: 'lora',
+    label: 'Lora',
+    desc: 'Văn học mềm mại, êm mắt',
+    css: '"Lora", Georgia, serif',
+  },
+  {
+    id: 'merriweather',
+    label: 'Merriweather',
+    desc: 'Nét đậm rõ, đọc lâu không mỏi',
+    css: '"Merriweather", Georgia, serif',
+  },
+  {
+    id: 'be-vietnam',
+    label: 'Be Vietnam Pro',
+    desc: 'Hiện đại, không chân sắc nét',
+    css: '"Be Vietnam Pro", system-ui, sans-serif',
+  },
+  {
+    id: 'cormorant',
+    label: 'Cormorant',
+    desc: 'Thanh mảnh, cổ điển nghệ thuật',
+    css: '"Cormorant Garamond", Georgia, serif',
+  },
+];
 
 const THEME_VARS: Record<
   PaperTheme,
@@ -149,7 +190,9 @@ export const BookReader: React.FC<BookReaderProps> = ({
   progress,
   paperTheme,
   fontSize,
+  fontFamily,
   onChangeFontSize,
+  onChangeFontFamily,
   onChangePaperTheme,
   onUpdateProgress,
   onClose,
@@ -177,6 +220,7 @@ export const BookReader: React.FC<BookReaderProps> = ({
   const [showSearchPanel, setShowSearchPanel] = useState<boolean>(false);
   const [showQuotePanel, setShowQuotePanel] = useState<boolean>(false);
   const [showStudyPanel, setShowStudyPanel] = useState<boolean>(false);
+  const [showFontMenu, setShowFontMenu] = useState<boolean>(false);
   const [studyInitialTab, setStudyInitialTab] = useState<StudyTab>('flashcards');
   const [draftFlashcardFront, setDraftFlashcardFront] = useState<string>('');
   const [selectMode, setSelectMode] = useState<boolean>(false);
@@ -386,6 +430,10 @@ export const BookReader: React.FC<BookReaderProps> = ({
     };
   }, [book]);
 
+  const activeFontOption =
+    READER_FONT_OPTIONS.find((f) => f.id === fontFamily) ||
+    READER_FONT_OPTIONS[0];
+
   // Lossless exact canvas word-wrap pagination matching StPageFlip's exact single-page size!
   const paginated = useMemo(() => {
     if (scannedPdfPages > 0) {
@@ -401,12 +449,21 @@ export const BookReader: React.FC<BookReaderProps> = ({
       ...paginateBookText(bookText, {
         isMobile,
         fontSize,
+        fontFamilyCss: activeFontOption.css,
         colWidth: textColWidth,
         colHeight: textColHeight,
       }),
       isScannedPdf: false,
     };
-  }, [bookText, scannedPdfPages, isMobile, fontSize, textColWidth, textColHeight]);
+  }, [
+    bookText,
+    scannedPdfPages,
+    isMobile,
+    fontSize,
+    activeFontOption.css,
+    textColWidth,
+    textColHeight,
+  ]);
 
   const totalPages = paginated?.totalPages || progress.totalPages || book.totalPages;
   const toc = paginated?.toc || [{ title: 'Bìa sách', page: 1, level: 0 }];
@@ -987,6 +1044,7 @@ export const BookReader: React.FC<BookReaderProps> = ({
           '--reader-body': theme.bodyColor,
           '--reader-muted': theme.mutedColor,
           '--reader-heading': theme.headingColor,
+          '--reader-font': activeFontOption.css,
         } as React.CSSProperties
       }
     >
@@ -1014,6 +1072,80 @@ export const BookReader: React.FC<BookReaderProps> = ({
 
         {/* Right Controls */}
         <div className="flex items-center gap-1.5 sm:gap-2">
+          {/* Font Family Selector Dropdown */}
+          {!paginated?.isScannedPdf && (
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setShowFontMenu((s) => !s)}
+                className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
+                  showFontMenu
+                    ? 'border-[#E5C16C] bg-[#C28E48] text-[#1E140D]'
+                    : 'border-white/15 bg-white/5 text-[#F5EAD6] hover:bg-white/15'
+                }`}
+                title={`Đổi font chữ đọc sách (Đang dùng: ${activeFontOption.label})`}
+              >
+                <span
+                  className="text-sm font-bold leading-none"
+                  style={{ fontFamily: activeFontOption.css }}
+                >
+                  Aa
+                </span>
+                <span className="hidden xl:inline max-w-[82px] truncate">
+                  {activeFontOption.label}
+                </span>
+              </button>
+
+              {showFontMenu && (
+                <>
+                  <div
+                    className="fixed inset-0 z-40"
+                    onClick={() => setShowFontMenu(false)}
+                  />
+                  <div className="absolute right-0 top-full z-50 mt-2 w-60 rounded-xl border border-[#C9B393]/40 bg-[#FAF5EC] p-1.5 text-[#221A14] shadow-2xl">
+                    <p className="px-2.5 py-1 text-[10.5px] font-semibold uppercase tracking-wider text-[#7A6451]">
+                      Chọn font chữ đọc sách
+                    </p>
+                    <div className="space-y-1">
+                      {READER_FONT_OPTIONS.map((opt) => {
+                        const isSelected = opt.id === activeFontOption.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => {
+                              onChangeFontFamily(opt.id);
+                              setShowFontMenu(false);
+                            }}
+                            className={`flex w-full flex-col rounded-lg px-2.5 py-1.5 text-left transition ${
+                              isSelected
+                                ? 'bg-[#3A2317] text-[#F8E7C2]'
+                                : 'hover:bg-[#EFE4D1] text-[#241B14]'
+                            }`}
+                          >
+                            <span
+                              className="text-sm font-semibold leading-snug"
+                              style={{ fontFamily: opt.css }}
+                            >
+                              {opt.label}
+                            </span>
+                            <span
+                              className={`text-[10.5px] ${
+                                isSelected ? 'text-[#DFC9A6]' : 'text-[#7A6451]'
+                              }`}
+                            >
+                              {opt.desc}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+
           <div className="inline-flex items-center rounded-lg border border-white/15 bg-white/5 p-0.5">
             <button
               type="button"

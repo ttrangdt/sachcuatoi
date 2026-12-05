@@ -1,4 +1,4 @@
-import { BookItem, BookProgress, BookmarkStyleId } from '../types/book';
+import { BookItem, BookProgress, BookmarkStyleId, ReaderFontId } from '../types/book';
 
 const PROGRESS_KEY = 'sachcuatoi_progress_v2';
 const CUSTOM_BOOKS_KEY = 'sachcuatoi_custom_books_v1';
@@ -11,6 +11,7 @@ export interface UserPrefs {
   paperTheme: 'cream' | 'white' | 'sepia' | 'night';
   defaultBookmarkStyle: BookmarkStyleId;
   fontSize: number; // 13 to 24 px
+  fontFamily?: ReaderFontId;
   yearlyGoal?: number;
 }
 
@@ -18,6 +19,7 @@ const DEFAULT_PREFS: UserPrefs = {
   paperTheme: 'cream',
   defaultBookmarkStyle: 'mystic-moon',
   fontSize: 18,
+  fontFamily: 'newsreader',
   yearlyGoal: 12,
 };
 

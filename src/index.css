@@ -533,7 +533,7 @@
 }
 
 .stf-running-header {
-  font-family: "Newsreader", Georgia, serif;
+  font-family: var(--reader-font, "Newsreader", Georgia, serif);
   font-size: 11px;
   color: var(--reader-muted, #7c6a58);
   opacity: 0.85;
@@ -546,13 +546,13 @@
 .stf-body {
   flex: 1;
   overflow: hidden;
-  font-family: "Newsreader", Georgia, serif;
+  font-family: var(--reader-font, "Newsreader", Georgia, serif);
   line-height: 1.62;
   color: var(--reader-body, #2c221a);
 }
 
 .stf-heading {
-  font-family: "Newsreader", Georgia, serif;
+  font-family: var(--reader-font, "Newsreader", Georgia, serif);
   font-weight: 700;
   text-align: center;
   color: var(--reader-heading, #3a2317);
@@ -561,7 +561,7 @@
 }
 
 .stf-meta {
-  font-family: "Newsreader", Georgia, serif;
+  font-family: var(--reader-font, "Newsreader", Georgia, serif);
   margin: 6px 0;
   text-align: center;
   font-style: normal;
@@ -581,7 +581,7 @@
 
 .stf-page-num {
   text-align: center;
-  font-family: "Newsreader", Georgia, serif;
+  font-family: var(--reader-font, "Newsreader", Georgia, serif);
   font-size: 12px;
   color: var(--reader-muted, #7c6a58);
   padding-top: 6px;
