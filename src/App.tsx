@@ -443,15 +443,11 @@ export default function App() {
           progress={getOrCreateProgress(progressMap, activeBook.book)}
           paperTheme={prefs.paperTheme}
           fontSize={prefs.fontSize}
-          pageTurnSound={Boolean(prefs.pageTurnSound)}
           onChangeFontSize={(fontSize) =>
             setPrefs((p) => ({ ...p, fontSize }))
           }
           onChangePaperTheme={(paperTheme: PaperTheme) =>
             setPrefs((p) => ({ ...p, paperTheme }))
-          }
-          onTogglePageTurnSound={() =>
-            setPrefs((p) => ({ ...p, pageTurnSound: !p.pageTurnSound }))
           }
           onUpdateProgress={(updater) =>
             updateBookProgress(activeBook.book, updater)

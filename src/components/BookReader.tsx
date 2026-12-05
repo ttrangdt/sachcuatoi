@@ -17,23 +17,16 @@ import {
   Sparkles,
   Sun,
   Trash2,
-  Volume2,
-  VolumeX,
   X,
   BookOpen,
 } from 'lucide-react';
 import {
-  AmbientSoundType,
   BookItem,
   BookProgress,
   BookTextData,
   BookmarkStyleId,
   PaperTheme,
 } from '../types/book';
-import {
-  AMBIENT_SOUND_LABELS,
-  ambientAudio,
-} from '../utils/ambientAudio';
 import {
   getBookCoverUrl,
   loadPdfDocument,
@@ -55,10 +48,8 @@ interface BookReaderProps {
   progress: BookProgress;
   paperTheme: PaperTheme;
   fontSize: number;
-  pageTurnSound?: boolean;
   onChangeFontSize: (size: number) => void;
   onChangePaperTheme: (theme: PaperTheme) => void;
-  onTogglePageTurnSound?: () => void;
   onUpdateProgress: (updater: (prev: BookProgress) => BookProgress) => void;
   onClose: () => void;
   initialPage?: number;
@@ -151,10 +142,8 @@ export const BookReader: React.FC<BookReaderProps> = ({
   progress,
   paperTheme,
   fontSize,
-  pageTurnSound = false,
   onChangeFontSize,
   onChangePaperTheme,
-  onTogglePageTurnSound,
   onUpdateProgress,
   onClose,
   initialPage,
@@ -183,7 +172,6 @@ export const BookReader: React.FC<BookReaderProps> = ({
   const [inBookQuery, setInBookQuery] = useState<string>('');
   const [quoteText, setQuoteText] = useState<string>('');
   const [quoteNote, setQuoteNote] = useState<string>('');
-  const [ambientSound, setAmbientSound] = useState<AmbientSoundType>('off');
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [selectedStyle, setSelectedStyle] = useState<BookmarkStyleId>(
     progress.bookmarkStyle || 'mystic-moon'
@@ -193,8 +181,6 @@ export const BookReader: React.FC<BookReaderProps> = ({
   const [justFinishedBanner, setJustFinishedBanner] = useState<boolean>(false);
 
   const sessionCheckpointRef = useRef<number>(Date.now());
-  const pageTurnSoundRef = useRef<boolean>(pageTurnSound);
-  pageTurnSoundRef.current = pageTurnSound;
 
   const flipContainerRef = useRef<HTMLDivElement | null>(null);
   const pageFlipRef = useRef<PageFlip | null>(null);
@@ -233,7 +219,6 @@ export const BookReader: React.FC<BookReaderProps> = ({
     document.addEventListener('fullscreenchange', onFsChange);
     return () => {
       document.removeEventListener('fullscreenchange', onFsChange);
-      ambientAudio.stopAmbient();
       if (spotlightRafRef.current) {
         window.cancelAnimationFrame(spotlightRafRef.current);
       }
@@ -566,9 +551,6 @@ export const BookReader: React.FC<BookReaderProps> = ({
       const newIdx = Number(e.data) || 0;
       populateWindow(newIdx);
       setCurrentPage(newIdx + 1);
-      if (pageTurnSoundRef.current) {
-        ambientAudio.playPageTurn();
-      }
     });
 
     pageFlipRef.current = pf;
@@ -729,13 +711,6 @@ export const BookReader: React.FC<BookReaderProps> = ({
     }
     return hits;
   }, [inBookQuery, paginated]);
-
-  const handleCycleAmbientSound = () => {
-    const order: AmbientSoundType[] = ['off', 'rain', 'fireplace', 'night-wind'];
-    const next = order[(order.indexOf(ambientSound) + 1) % order.length];
-    setAmbientSound(next);
-    ambientAudio.setAmbient(next);
-  };
 
   const handleToggleFullscreen = () => {
     if (!document.fullscreenElement) {
@@ -1013,26 +988,6 @@ export const BookReader: React.FC<BookReaderProps> = ({
 
           <button
             type="button"
-            onClick={handleCycleAmbientSound}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
-              ambientSound !== 'off'
-                ? 'bg-[#2C5B52] text-[#E9FAF4]'
-                : 'border border-white/15 bg-white/5 text-[#F5EAD6] hover:bg-white/15'
-            }`}
-            title={`Âm thanh nền: ${AMBIENT_SOUND_LABELS[ambientSound]}`}
-          >
-            {ambientSound === 'off' ? (
-              <VolumeX className="h-4 w-4 text-[#CBB89E]" />
-            ) : (
-              <Volume2 className="h-4 w-4 text-[#F3D37A]" />
-            )}
-            <span className="hidden xl:inline">
-              {AMBIENT_SOUND_LABELS[ambientSound]}
-            </span>
-          </button>
-
-          <button
-            type="button"
             onClick={() => {
               const order: PaperTheme[] = ['cream', 'white', 'sepia', 'night'];
               const next = order[(order.indexOf(paperTheme) + 1) % order.length];
@@ -1281,18 +1236,6 @@ export const BookReader: React.FC<BookReaderProps> = ({
                 <Quote className="h-3.5 w-3.5" />
                 Lưu trích dẫn trang {currentPage}
               </button>
-
-              {onTogglePageTurnSound && (
-                <label className="flex items-center justify-between rounded-xl border border-[#E3D5BF] bg-[#F4EBDC] px-3 py-2 text-xs text-[#4A3628] cursor-pointer">
-                  <span>Âm thanh lật trang giấy nhẹ</span>
-                  <input
-                    type="checkbox"
-                    checked={pageTurnSound}
-                    onChange={onTogglePageTurnSound}
-                    className="h-4 w-4 accent-[#8E4B22]"
-                  />
-                </label>
-              )}
 
               <div className="border-t border-[#E3D5BF] pt-3">
                 <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-[#7A6451]">

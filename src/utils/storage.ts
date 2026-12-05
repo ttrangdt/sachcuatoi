@@ -12,7 +12,6 @@ export interface UserPrefs {
   defaultBookmarkStyle: BookmarkStyleId;
   fontSize: number; // 13 to 24 px
   yearlyGoal?: number;
-  pageTurnSound?: boolean;
 }
 
 const DEFAULT_PREFS: UserPrefs = {
@@ -20,7 +19,6 @@ const DEFAULT_PREFS: UserPrefs = {
   defaultBookmarkStyle: 'mystic-moon',
   fontSize: 18,
   yearlyGoal: 12,
-  pageTurnSound: false,
 };
 
 export function loadAllProgress(): Record<string, BookProgress> {

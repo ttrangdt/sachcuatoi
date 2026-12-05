@@ -84,8 +84,6 @@ export interface BookProgress {
   readingSeconds?: number;
 }
 
-export type AmbientSoundType = 'off' | 'rain' | 'fireplace' | 'night-wind';
-
 export type ShelfViewMode = 'cover' | 'spine';
 export type LibraryTab = 'all' | 'reading' | 'finished';
 export type PaperTheme = 'cream' | 'white' | 'sepia' | 'night';
